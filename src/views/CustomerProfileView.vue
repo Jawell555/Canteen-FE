@@ -560,8 +560,27 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 
       <!-- Section A: Order History -->
       <section v-if="activeTab === 'history'" class="tab-content">
-        <div v-if="isLoadingProfile" class="empty-state">
-          <p>Loading your order history...</p>
+        <div v-if="isLoadingProfile" class="orders-list" aria-busy="true" aria-label="Loading order history">
+          <div v-for="n in 3" :key="'hist-skel-' + n" class="order-history-card">
+            <div class="order-card-header">
+              <div class="skel-row-inline">
+                <div class="skel-line skel-badge shimmer"></div>
+                <div class="skel-line skel-date shimmer"></div>
+              </div>
+              <div class="skel-line skel-status shimmer"></div>
+            </div>
+            <div class="skel-items-block">
+              <div class="skel-line skel-item-wide shimmer"></div>
+              <div class="skel-line skel-item-narrow shimmer"></div>
+            </div>
+            <div class="order-card-footer">
+              <div class="skel-line skel-total shimmer"></div>
+              <div class="skel-row-inline">
+                <div class="skel-line skel-btn shimmer"></div>
+                <div class="skel-line skel-btn shimmer"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div v-else-if="pastOrders.length === 0" class="empty-favorites-box">
@@ -656,8 +675,19 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 
       <!-- Section B: Favorites -->
       <section v-else-if="activeTab === 'favorites'" class="tab-content">
-        <div v-if="isLoadingProfile" class="empty-state">
-          <p>Loading your favorite meals...</p>
+        <div v-if="isLoadingProfile" class="favorites-grid" aria-busy="true" aria-label="Loading favorite meals">
+          <div v-for="n in 4" :key="'fav-skel-' + n" class="favorite-card">
+            <div class="fav-top-row">
+              <div class="skel-line skel-emoji shimmer"></div>
+              <div class="skel-line skel-status shimmer"></div>
+            </div>
+            <div class="fav-info">
+              <div class="skel-line skel-fav-title shimmer"></div>
+              <div class="skel-line skel-item-wide shimmer"></div>
+              <div class="skel-line skel-total shimmer"></div>
+            </div>
+            <div class="skel-line skel-fav-btn shimmer"></div>
+          </div>
         </div>
 
         <div v-else-if="favoriteItems.length === 0" class="empty-favorites-box">
@@ -1220,5 +1250,48 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   color: var(--color-text-secondary);
   font-size: 14px;
 }
+
+.shimmer {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background-size: 200% 100%;
+  animation: profile-shimmer 1.6s linear infinite;
+}
+
+@keyframes profile-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
+
+.skel-line {
+  border-radius: var(--radius-sm, 4px);
+}
+
+.skel-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skel-items-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.skel-badge { width: 58px; height: 22px; }
+.skel-date { width: 130px; height: 14px; }
+.skel-status { width: 88px; height: 24px; border-radius: var(--radius-full); }
+.skel-item-wide { width: 78%; height: 14px; }
+.skel-item-narrow { width: 52%; height: 14px; }
+.skel-total { width: 96px; height: 18px; }
+.skel-btn { width: 88px; height: 34px; border-radius: var(--radius-md); }
+.skel-emoji { width: 42px; height: 42px; border-radius: var(--radius-md); }
+.skel-fav-title { width: 68%; height: 18px; margin-bottom: 4px; }
+.skel-fav-btn { width: 100%; height: 38px; border-radius: var(--radius-md); margin-top: 8px; }
 </style>
 

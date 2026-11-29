@@ -15,7 +15,7 @@ const props = defineProps({
   },
   queueNumber: {
     type: String,
-    default: '#042',
+    default: '',
   },
 })
 
@@ -57,7 +57,7 @@ function handleSubmit() {
 <template>
   <BaseModal
     :is-open="isOpen"
-    :title="`Rate Your Experience — ${queueNumber}`"
+    :title="queueNumber ? `Rate Your Experience — ${queueNumber}` : 'Rate Your Experience'"
     max-width="480px"
     @close="emit('close')"
   >
@@ -69,7 +69,7 @@ function handleSubmit() {
 
     <form v-else class="feedback-form" @submit.prevent="handleSubmit">
       <BaseAlert variant="info">
-        How was your food and pickup service for order <strong>{{ queueNumber }}</strong>?
+        How was your food and pickup service for {{ queueNumber ? 'order' : 'your' }} <strong>{{ queueNumber || 'order' }}</strong>?
       </BaseAlert>
 
       <!-- Star Rating Picker (Touch Friendly) -->

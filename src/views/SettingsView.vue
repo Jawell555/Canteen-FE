@@ -1,12 +1,25 @@
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useAuth } from '../composables/useAuth'
 
-const username = ref('Your Username')
+const { user } = useAuth()
+
+const username = ref(user.value?.name || '')
 const profilePhoto = ref(null)
 const photoInput = ref(null)
 const isEditingProfile = ref(false)
 const profileMessage = ref('')
+
+watch(
+  user,
+  (currentUser) => {
+    if (!isEditingProfile.value) {
+      username.value = currentUser?.name || ''
+    }
+  },
+  { immediate: true },
+)
 
 const orderNotifications = ref(true)
 const promotionsNotifications = ref(false)
@@ -122,7 +135,7 @@ function changePassword() {
           <div class="photo-section">
             <div class="profile-avatar">
               <img v-if="profilePhoto" :src="profilePhoto" alt="Profile photo" />
-              <span v-else>{{ username.charAt(0).toUpperCase() }}</span>
+              <span v-else>{{ username ? username.charAt(0).toUpperCase() : '👤' }}</span>
             </div>
 
             <div class="photo-details">

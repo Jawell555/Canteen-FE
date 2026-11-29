@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../services/api'
 import { useAuth } from '../composables/useAuth'
@@ -16,68 +16,50 @@ const activeTab = computed(() =>
   ['menu', 'reports', 'staff', 'audit'].includes(route.query.tab) ? route.query.tab : 'reports',
 )
 
-// Mock Staff Accounts matching admin.contract.md
-const staffList = ref([
-  { id: 1, name: 'Alex Cruz', email: 'alex.staff@canteena.local', role: 'staff', is_active: true },
-  { id: 2, name: 'Elena Ramos', email: 'elena.kitchen@canteena.local', role: 'staff', is_active: true },
-  { id: 3, name: 'Ben Torres', email: 'ben.former@canteena.local', role: 'staff', is_active: false },
-])
+const staffList = ref([])
+const auditLogs = ref([])
+const isLoadingStaff = ref(false)
+const isLoadingLogs = ref(false)
 
 const isStaffModalOpen = ref(false)
+const isSavingStaff = ref(false)
+const staffModalError = ref('')
 const newStaffName = ref('')
 const newStaffEmail = ref('')
 const newStaffPassword = ref('')
 
-// Mock Audit Logs matching admin.contract.md
-const auditLogs = ref([
-  {
-    id: 501,
-    action: 'cancel_order',
-    user_name: 'Elena Ramos (Staff)',
-    entity_type: 'orders',
-    entity_id: 42,
-    details: 'Order #042 cancelled. Reason: Out of raw ingredients for sinigang.',
-    created_at: 'Nov 13, 2026 • 12:40 PM',
-  },
-  {
-    id: 502,
-    action: 'verify_payment',
-    user_name: 'Alex Cruz (Staff)',
-    entity_type: 'orders',
-    entity_id: 41,
-    details: 'GCash Ref 902148192031 verified for ₱85.00',
-    created_at: 'Nov 13, 2026 • 12:38 PM',
-  },
-  {
-    id: 503,
-    action: 'toggle_stockout',
-    user_name: 'Alex Cruz (Staff)',
-    entity_type: 'menu_items',
-    entity_id: 104,
-    details: 'Item #104 (Iced Calamansi Juice) marked as Sold Out.',
-    created_at: 'Nov 13, 2026 • 11:15 AM',
-  },
-])
-
 async function fetchStaffAndLogs() {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    staffList.value = []
+    auditLogs.value = []
+    return
+  }
+
+  isLoadingStaff.value = true
+  isLoadingLogs.value = true
+
   try {
     const staffRes = await api.get('/admin/staff')
-    if (staffRes.data?.staff && staffRes.data.staff.length > 0) {
-      staffList.value = staffRes.data.staff
-    }
+    staffList.value = Array.isArray(staffRes.data?.staff) ? staffRes.data.staff : []
   } catch {
-    // Keep initial fallback
+    staffList.value = []
+  } finally {
+    isLoadingStaff.value = false
   }
 
   try {
     const logsRes = await api.get('/admin/audit-logs')
-    if (logsRes.data?.logs && logsRes.data.logs.length > 0) {
-      auditLogs.value = logsRes.data.logs
-    }
+    auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
   } catch {
-    // Keep initial fallback
+    auditLogs.value = []
+  } finally {
+    isLoadingLogs.value = false
   }
 }
+
+watch([isAuthenticated, isAdmin], () => {
+  fetchStaffAndLogs()
+})
 
 onMounted(() => {
   fetchStaffAndLogs()
@@ -87,16 +69,24 @@ function openCreateStaffModal() {
   newStaffName.value = ''
   newStaffEmail.value = ''
   newStaffPassword.value = ''
+  staffModalError.value = ''
   isStaffModalOpen.value = true
 }
 
 async function handleSaveStaff() {
-  if (!newStaffName.value.trim() || !newStaffEmail.value.trim()) return
+  if (isSavingStaff.value) return
+  if (!newStaffName.value.trim() || !newStaffEmail.value.trim() || !newStaffPassword.value.trim()) {
+    staffModalError.value = 'Please fill in full name, email address, and temporary password.'
+    return
+  }
+
+  staffModalError.value = ''
+  isSavingStaff.value = true
 
   const payload = {
     name: newStaffName.value.trim(),
     email: newStaffEmail.value.trim(),
-    password: newStaffPassword.value.trim() || 'password123',
+    password: newStaffPassword.value.trim(),
     role: 'staff',
   }
 
@@ -105,25 +95,21 @@ async function handleSaveStaff() {
     if (res.data?.id) {
       staffList.value.push(res.data)
     }
-  } catch {
-    staffList.value.push({
-      id: Date.now(),
-      name: payload.name,
-      email: payload.email,
-      role: 'staff',
-      is_active: true,
-    })
+    isStaffModalOpen.value = false
+  } catch (err) {
+    staffModalError.value = err.message || 'Could not create staff account.'
+  } finally {
+    isSavingStaff.value = false
   }
-
-  isStaffModalOpen.value = false
 }
 
 async function toggleStaffStatus(staff) {
-  staff.is_active = !staff.is_active
+  const prev = staff.is_active
+  staff.is_active = !prev
   try {
     await api.patch(`/admin/staff/${staff.id}/toggle-active`)
   } catch {
-    // Keep optimistic state
+    staff.is_active = prev
   }
 }
 </script>
@@ -186,7 +172,19 @@ async function toggleStaffStatus(staff) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="staff in staffList" :key="staff.id">
+            <template v-if="isLoadingStaff">
+              <tr v-for="n in 3" :key="'staff-skel-' + n">
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-lg shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td class="text-right"><div class="skel-line skel-w-sm skel-ml-auto shimmer"></div></td>
+              </tr>
+            </template>
+            <tr v-else-if="staffList.length === 0">
+              <td colspan="5" class="table-empty-cell">No staff accounts found.</td>
+            </tr>
+            <tr v-else v-for="staff in staffList" :key="staff.id">
               <td class="font-bold">{{ staff.name }}</td>
               <td>{{ staff.email }}</td>
               <td>
@@ -234,13 +232,25 @@ async function toggleStaffStatus(staff) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="log in auditLogs" :key="log.id">
+            <template v-if="isLoadingLogs">
+              <tr v-for="n in 4" :key="'log-skel-' + n">
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-xl shimmer"></div></td>
+              </tr>
+            </template>
+            <tr v-else-if="auditLogs.length === 0">
+              <td colspan="5" class="table-empty-cell">No audit logs recorded yet.</td>
+            </tr>
+            <tr v-else v-for="log in auditLogs" :key="log.id">
               <td class="tabular-nums font-mono text-muted">{{ log.created_at }}</td>
               <td>
                 <span class="action-tag" :class="log.action">{{ log.action }}</span>
               </td>
               <td class="font-bold">{{ log.user_name }}</td>
-              <td>#{{ log.entity_id }} ({{ log.entity_type }})</td>
+              <td>{{ log.entity_id !== null && log.entity_id !== undefined ? `#${log.entity_id}` : 'Bulk' }} ({{ log.entity_type }})</td>
               <td class="details-cell">{{ log.details }}</td>
             </tr>
           </tbody>
@@ -256,6 +266,7 @@ async function toggleStaffStatus(staff) {
       @close="isStaffModalOpen = false"
     >
       <form class="staff-form" @submit.prevent="handleSaveStaff">
+        <p v-if="staffModalError" class="modal-error-banner" role="alert">{{ staffModalError }}</p>
         <div class="form-group">
           <label for="staffName" class="form-label">Full Name *</label>
           <input
@@ -275,7 +286,7 @@ async function toggleStaffStatus(staff) {
             v-model="newStaffEmail"
             type="email"
             class="form-input"
-            placeholder="alex.staff@canteena.local"
+            placeholder="staff@canteena.local"
             required
           />
         </div>
@@ -297,8 +308,8 @@ async function toggleStaffStatus(staff) {
         <BaseButton variant="ghost" size="md" @click="isStaffModalOpen = false">
           Cancel
         </BaseButton>
-        <BaseButton variant="primary" size="md" @click="handleSaveStaff">
-          Create Account
+        <BaseButton variant="primary" size="md" :disabled="isSavingStaff" @click="handleSaveStaff">
+          {{ isSavingStaff ? 'Creating...' : 'Create Account' }}
         </BaseButton>
       </template>
     </BaseModal>
@@ -481,4 +492,48 @@ async function toggleStaffStatus(staff) {
   border-color: var(--color-primary-base);
   background-color: var(--color-bg-surface);
 }
+
+.modal-error-banner {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.table-empty-cell {
+  text-align: center;
+  padding: 36px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background-size: 200% 100%;
+  animation: admin-shimmer 1.6s linear infinite;
+}
+
+@keyframes admin-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
+
+.skel-line {
+  height: 14px;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.skel-w-sm { width: 72px; }
+.skel-w-md { width: 120px; }
+.skel-w-lg { width: 180px; }
+.skel-w-xl { width: 240px; }
+.skel-ml-auto { margin-left: auto; }
 </style>

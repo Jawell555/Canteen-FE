@@ -129,12 +129,18 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.modal-close-btn:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+.modal-close-btn:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .modal-close-btn:hover {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 .modal-body {
@@ -157,7 +163,7 @@ onUnmounted(() => {
 /* Transitions */
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .modal-fade-enter-from,
@@ -167,7 +173,7 @@ onUnmounted(() => {
 
 .modal-fade-enter-active .modal-dialog,
 .modal-fade-leave-active .modal-dialog {
-  transition: transform 0.2s ease;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .modal-fade-enter-from .modal-dialog,
