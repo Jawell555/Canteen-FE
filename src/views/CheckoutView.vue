@@ -1,18 +1,20 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
-import { useCart } from '../composables/useCart'
+import { useCart, formatCurrency } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
 import { api } from '../services/api'
 
 const router = useRouter()
-const { user } = useAuth()
+const { user, isAuthenticated } = useAuth()
 const {
   items,
   isEmpty,
   formattedSubtotal,
+  lastCartError,
+  clearCartError,
   updateQuantity,
   removeItem,
   isHoldActive,
@@ -23,6 +25,22 @@ const {
   getCheckoutItems,
 } = useCart()
 
+function getMenuQtyInCart(menuItemId) {
+  return items.value
+    .filter((i) => i.menu_item_id === menuItemId)
+    .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
+}
+
+function isAtStockLimit(item) {
+  if (item.current_stock === undefined || item.current_stock === null) return false
+  return getMenuQtyInCart(item.menu_item_id) >= Number(item.current_stock)
+}
+
+function getLineTotalFormatted(item) {
+  const cents = Math.round(Number(item.price || 0) * 100) * (Number(item.quantity) || 0)
+  return formatCurrency(cents / 100)
+}
+
 const customerName = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref('gcash')
@@ -30,12 +48,21 @@ const gcashRef = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
-onMounted(() => {
-  if (user.value) {
-    if (!customerName.value && user.value.name) customerName.value = user.value.name
-    if (!customerPhone.value && user.value.phone_number) customerPhone.value = user.value.phone_number
-  }
+watch(
+  user,
+  (currentUser) => {
+    if (!currentUser) return
+    if (!customerName.value && currentUser.name) {
+      customerName.value = currentUser.name
+    }
+    if (!customerPhone.value && currentUser.phone_number) {
+      customerPhone.value = currentUser.phone_number
+    }
+  },
+  { immediate: true },
+)
 
+onMounted(() => {
   if (!isHoldActive.value && !isEmpty.value) {
     startHold(10)
   }
@@ -100,7 +127,7 @@ async function handlePlaceOrder() {
       // Ignore local storage quota errors
     }
 
-    clearCart()
+    await clearCart()
     clearHold()
 
     router.push(`/orders/${orderUuid}`)
@@ -135,24 +162,30 @@ async function handlePlaceOrder() {
         </BaseAlert>
 
         <BaseAlert
-          v-if="errorMessage"
+          v-if="errorMessage || lastCartError"
           variant="danger"
           class="mt-4 mb-4"
           :dismissible="true"
-          @dismiss="errorMessage = ''"
+          @dismiss="() => { errorMessage = ''; clearCartError(); }"
         >
-          {{ errorMessage }}
+          {{ errorMessage || lastCartError }}
         </BaseAlert>
 
         <form class="checkout-grid" @submit.prevent="handlePlaceOrder">
           <section class="checkout-form-card">
-            <h2 class="section-title">Customer Details</h2>
+            <div class="section-header-row">
+              <h2 class="section-title">Customer Details</h2>
+              <span v-if="isAuthenticated && user" class="autofill-pill">
+                ✓ Auto-filled from account
+              </span>
+            </div>
             <div class="form-group">
               <label for="customerName" class="form-label">Full Name / Order Tag *</label>
               <input
                 id="customerName"
                 v-model="customerName"
                 type="text"
+                autocomplete="name"
                 class="form-input"
                 placeholder="e.g., Juan Dela Cruz"
                 required
@@ -165,6 +198,8 @@ async function handlePlaceOrder() {
                 id="customerPhone"
                 v-model="customerPhone"
                 type="tel"
+                autocomplete="tel"
+                inputmode="tel"
                 class="form-input"
                 placeholder="e.g., 09171234567"
               />
@@ -236,12 +271,13 @@ async function handlePlaceOrder() {
                     <button
                       type="button"
                       class="qty-btn"
+                      :disabled="isAtStockLimit(item)"
                       @click="updateQuantity(item.id, item.quantity + 1)"
                     >
                       +
                     </button>
                   </div>
-                  <span class="item-line-total tabular-nums">₱{{ (item.price * item.quantity).toFixed(2) }}</span>
+                  <span class="item-line-total tabular-nums">{{ getLineTotalFormatted(item) }}</span>
                   <button
                     type="button"
                     class="remove-btn"
@@ -334,6 +370,29 @@ async function handlePlaceOrder() {
   box-shadow: var(--shadow-subtle);
 }
 
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.section-header-row .section-title {
+  margin-bottom: 0;
+}
+
+.autofill-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-ready-text);
+  background-color: var(--status-ready-bg);
+  border: 1px solid rgba(21, 128, 61, 0.2);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+}
+
 .section-title {
   font-size: 17px;
   font-weight: 700;
@@ -365,7 +424,7 @@ async function handlePlaceOrder() {
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 15px;
+  font-size: 16px;
   outline: none;
   background-color: var(--color-bg-subtle);
   transition: border-color 0.15s ease;
@@ -470,6 +529,11 @@ async function handlePlaceOrder() {
   cursor: pointer;
   font-weight: bold;
   font-size: 14px;
+}
+
+.qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .qty-val {

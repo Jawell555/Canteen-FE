@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { api } from '../services/api'
 import { useAuth } from '../composables/useAuth'
 import AdminSalesReport from '../components/admin/AdminSalesReport.vue'
@@ -8,9 +9,12 @@ import BaseButton from '../components/common/BaseButton.vue'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseModal from '../components/common/BaseModal.vue'
 
+const route = useRoute()
 const { isAdmin, isAuthenticated } = useAuth()
 
-const activeTab = ref('reports')
+const activeTab = computed(() =>
+  ['menu', 'reports', 'staff', 'audit'].includes(route.query.tab) ? route.query.tab : 'reports',
+)
 
 // Mock Staff Accounts matching admin.contract.md
 const staffList = ref([
@@ -125,7 +129,7 @@ async function toggleStaffStatus(staff) {
 </script>
 
 <template>
-  <div class="admin-dashboard">
+  <div class="admin-dashboard" :class="{ 'menu-top-compact': activeTab === 'menu' }">
     <!-- Read-Only Banner for Unauthenticated / Non-Admin Users -->
     <div v-if="!isAuthenticated || !isAdmin" class="admin-auth-guard" style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 12px;">
@@ -135,61 +139,17 @@ async function toggleStaffStatus(staff) {
           <span style="color: #b45309; font-size: 13px;">You are currently previewing in read-only mode. Sign in as an administrator to save mutations directly to Neon PostgreSQL.</span>
         </div>
       </div>
-      <router-link to="/login" style="background: #b45309; color: white; padding: 8px 16px; border-radius: 6px; font-weight: 700; text-decoration: none; font-size: 13px;">
+      <router-link to="/admin" style="background: #b45309; color: white; padding: 8px 16px; border-radius: 6px; font-weight: 700; text-decoration: none; font-size: 13px;">
         Sign In as Admin
       </router-link>
     </div>
 
-    <!-- Top Header -->
-    <header class="admin-header">
+    <!-- Top Header (Hidden on Menu tab so menu workspace sits at top) -->
+    <header v-if="activeTab !== 'menu'" class="admin-header">
       <div>
         <h1 class="admin-title">Admin Management Portal</h1>
         <p class="admin-sub">Business performance, inventory control, and staff administration</p>
       </div>
-
-      <!-- Navigation Tabs -->
-      <nav class="admin-tabs" role="tablist" aria-label="Admin Sections">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'reports'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'reports' }"
-          @click="activeTab = 'reports'"
-        >
-          📊 Reports
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'menu'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'menu' }"
-          @click="activeTab = 'menu'"
-        >
-          🍲 Menu
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'staff'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'staff' }"
-          @click="activeTab = 'staff'"
-        >
-          👥 Staff
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'audit'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'audit' }"
-          @click="activeTab = 'audit'"
-        >
-          📜 Audit Trail
-        </button>
-      </nav>
     </header>
 
     <!-- Tab 1: Sales Analytics & Reporting (T031) -->
@@ -352,6 +312,10 @@ async function toggleStaffStatus(staff) {
   margin: 0 auto;
 }
 
+.admin-dashboard.menu-top-compact {
+  padding-top: var(--space-4);
+}
+
 .admin-header {
   display: flex;
   justify-content: space-between;
@@ -372,33 +336,6 @@ async function toggleStaffStatus(staff) {
 .admin-sub {
   font-size: 13px;
   color: var(--color-text-secondary);
-}
-
-.admin-tabs {
-  display: inline-flex;
-  background-color: var(--color-bg-subtle);
-  padding: 4px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
-  gap: 2px;
-}
-
-.tab-btn {
-  border: none;
-  background: transparent;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  color: var(--color-text-secondary);
-  transition: all 0.15s ease;
-}
-
-.tab-btn.active {
-  background-color: var(--color-bg-surface);
-  color: var(--color-primary-base);
-  box-shadow: var(--shadow-subtle);
 }
 
 .section-top-bar {

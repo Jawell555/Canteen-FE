@@ -26,22 +26,22 @@ const routes = [
     meta: { title: 'My Profile & History — Canteena' },
   },
   {
+  path: '/settings',
+  name: 'settings',
+  component: () => import('../views/SettingsView.vue'),
+  meta: { title: 'Settings — Canteena' },
+  },
+  {
     path: '/staff',
     name: 'staff',
-    component: () => import('../views/StaffDashboardView.vue'),
+    component: () => import('../views/StaffView.vue'),
     meta: { title: 'Kitchen Queue — Canteena Staff', requiresAuth: true, role: 'staff' },
   },
   {
     path: '/admin',
     name: 'admin',
-    component: () => import('../views/AdminDashboardView.vue'),
+    component: () => import('../views/AdminView.vue'),
     meta: { title: 'Management — Canteena Admin', requiresAuth: true, role: 'admin' },
-  },
-  {
-    path: '/login',
-    name: 'login',
-    component: () => import('../views/LoginView.vue'),
-    meta: { title: 'Sign In — Canteena' },
   },
   {
     path: '/:pathMatch(.*)*',
