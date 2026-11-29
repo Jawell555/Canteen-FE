@@ -38,23 +38,30 @@ async function fetchStaffAndLogs() {
   isLoadingStaff.value = true
   isLoadingLogs.value = true
 
-  try {
-    const staffRes = await api.get('/admin/staff')
-    staffList.value = Array.isArray(staffRes.data?.staff) ? staffRes.data.staff : []
-  } catch {
-    staffList.value = []
-  } finally {
-    isLoadingStaff.value = false
-  }
-
-  try {
-    const logsRes = await api.get('/admin/audit-logs')
-    auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
-  } catch {
-    auditLogs.value = []
-  } finally {
-    isLoadingLogs.value = false
-  }
+  await Promise.all([
+    api
+      .get('/admin/staff')
+      .then((staffRes) => {
+        staffList.value = Array.isArray(staffRes.data?.staff) ? staffRes.data.staff : []
+      })
+      .catch(() => {
+        staffList.value = []
+      })
+      .finally(() => {
+        isLoadingStaff.value = false
+      }),
+    api
+      .get('/admin/audit-logs')
+      .then((logsRes) => {
+        auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
+      })
+      .catch(() => {
+        auditLogs.value = []
+      })
+      .finally(() => {
+        isLoadingLogs.value = false
+      }),
+  ])
 }
 
 watch([isAuthenticated, isAdmin], () => {

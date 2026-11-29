@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { api } from '../../services/api'
 
 const currentPeriod = ref('daily')
 const isLoading = ref(true)
+let activeReportController = null
 
 function createEmptyReport(period = 'daily') {
   const labels = {
@@ -31,10 +32,19 @@ function createEmptyReport(period = 'daily') {
 const reportData = ref(createEmptyReport('daily'))
 
 async function fetchReport(period = 'daily') {
+  if (activeReportController) {
+    activeReportController.abort()
+  }
+  const controller = new AbortController()
+  activeReportController = controller
+
   currentPeriod.value = period
   isLoading.value = true
   try {
-    const res = await api.get(`/admin/reports/sales?period=${period}`)
+    const res = await api.get(`/admin/reports/sales?period=${period}`, {
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
     if (res.data) {
       const empty = createEmptyReport(period)
       reportData.value = {
@@ -47,14 +57,25 @@ async function fetchReport(period = 'daily') {
       }
     }
   } catch {
+    if (controller.signal.aborted) return
     reportData.value = createEmptyReport(period)
   } finally {
-    isLoading.value = false
+    if (activeReportController === controller) {
+      activeReportController = null
+      isLoading.value = false
+    }
   }
 }
 
 onMounted(() => {
   fetchReport('daily')
+})
+
+onUnmounted(() => {
+  if (activeReportController) {
+    activeReportController.abort()
+    activeReportController = null
+  }
 })
 
 function setPeriod(period) {

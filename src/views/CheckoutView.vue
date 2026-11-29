@@ -127,7 +127,7 @@ async function handlePlaceOrder() {
       // Ignore local storage quota errors
     }
 
-    await clearCart()
+    await clearCart({ syncServer: false })
     clearHold()
 
     router.push(`/orders/${orderUuid}`)

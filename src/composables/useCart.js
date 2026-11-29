@@ -523,7 +523,7 @@ async function removeItem(cartItemId) {
   })
 }
 
-async function clearCart() {
+async function clearCart({ syncServer = true } = {}) {
   clearCartError()
   latestQtyRevisionByKey.clear()
   items.value = []
@@ -532,6 +532,10 @@ async function clearCart() {
 
   if (!hasCustomerSession()) {
     localStorage.removeItem(GUEST_CART_KEY)
+    return
+  }
+
+  if (!syncServer) {
     return
   }
 
