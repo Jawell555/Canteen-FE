@@ -63,4 +63,44 @@ router.beforeEach((to) => {
   }
 })
 
+const CHUNK_RELOAD_KEY = 'canteena_chunk_reload_path'
+
+function isChunkLoadError(error) {
+  const message = error?.message || ''
+  return (
+    error?.name === 'ChunkLoadError' ||
+    message.includes('Failed to fetch dynamically imported module') ||
+    message.includes('Importing a module script failed') ||
+    message.includes('error loading dynamically imported module') ||
+    message.includes('Unable to preload CSS')
+  )
+}
+
+router.onError((error, to) => {
+  if (!isChunkLoadError(error)) return
+
+  const targetPath = to?.fullPath || window.location.pathname + window.location.search
+  try {
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === targetPath) {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY)
+      return
+    }
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, targetPath)
+  } catch {
+    // Proceed with reload even if sessionStorage is unavailable
+  }
+
+  window.location.assign(targetPath)
+})
+
+router.afterEach((to) => {
+  try {
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === to.fullPath) {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+})
+
 export default router
