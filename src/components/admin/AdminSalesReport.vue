@@ -3,59 +3,53 @@ import { ref, onMounted } from 'vue'
 import { api } from '../../services/api'
 
 const currentPeriod = ref('daily')
+const isLoading = ref(true)
 
-const reportData = ref({
-  date: 'Nov 13, 2026',
-  metrics: {
-    total_revenue: 18450.0,
-    total_orders_completed: 142,
-    total_orders_cancelled: 3,
-    average_order_value: 129.93,
-  },
-  payment_split: {
-    gcash: { amount: 11200.0, count: 84, percentage: 60.7 },
-    counter_cash: { amount: 7250.0, count: 58, percentage: 39.3 },
-  },
-  top_selling_items: [
-    { menu_item_id: 101, name: 'Chicken Adobo with Rice', quantity_sold: 58, total_sales: 4930.0 },
-    { menu_item_id: 102, name: 'Pork Sinigang with Rice', quantity_sold: 44, total_sales: 4180.0 },
-    { menu_item_id: 103, name: 'Toasted Ham & Cheese', quantity_sold: 38, total_sales: 1710.0 },
-    { menu_item_id: 104, name: 'Iced Calamansi Juice', quantity_sold: 50, total_sales: 1250.0 },
-  ],
-})
+function createEmptyReport(period = 'daily') {
+  const labels = {
+    daily: 'Today',
+    weekly: 'Past 7 Days',
+    monthly: 'Past 30 Days',
+  }
+
+  return {
+    date: labels[period] || 'Today',
+    metrics: {
+      total_revenue: 0,
+      total_orders_completed: 0,
+      total_orders_cancelled: 0,
+      average_order_value: 0,
+    },
+    payment_split: {
+      gcash: { amount: 0, count: 0, percentage: 0 },
+      counter_cash: { amount: 0, count: 0, percentage: 0 },
+    },
+    top_selling_items: [],
+  }
+}
+
+const reportData = ref(createEmptyReport('daily'))
 
 async function fetchReport(period = 'daily') {
   currentPeriod.value = period
+  isLoading.value = true
   try {
     const res = await api.get(`/admin/reports/sales?period=${period}`)
     if (res.data) {
+      const empty = createEmptyReport(period)
       reportData.value = {
-        date: res.data.date || reportData.value.date,
-        metrics: res.data.metrics || reportData.value.metrics,
-        payment_split: res.data.payment_split || reportData.value.payment_split,
-        top_selling_items: res.data.top_selling_items && res.data.top_selling_items.length > 0
+        date: res.data.date || empty.date,
+        metrics: res.data.metrics || empty.metrics,
+        payment_split: res.data.payment_split || empty.payment_split,
+        top_selling_items: Array.isArray(res.data.top_selling_items)
           ? res.data.top_selling_items
-          : reportData.value.top_selling_items,
+          : [],
       }
     }
   } catch {
-    // If offline or unauthenticated, mock figures for active period
-    if (period === 'weekly') {
-      reportData.value.metrics.total_revenue = 112500.0
-      reportData.value.metrics.total_orders_completed = 864
-      reportData.value.metrics.total_orders_cancelled = 12
-      reportData.value.metrics.average_order_value = 130.2
-    } else if (period === 'monthly') {
-      reportData.value.metrics.total_revenue = 485200.0
-      reportData.value.metrics.total_orders_completed = 3710
-      reportData.value.metrics.total_orders_cancelled = 45
-      reportData.value.metrics.average_order_value = 130.78
-    } else {
-      reportData.value.metrics.total_revenue = 18450.0
-      reportData.value.metrics.total_orders_completed = 142
-      reportData.value.metrics.total_orders_cancelled = 3
-      reportData.value.metrics.average_order_value = 129.93
-    }
+    reportData.value = createEmptyReport(period)
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -106,13 +100,20 @@ function setPeriod(period) {
     </header>
 
     <!-- Key Performance Metric Cards -->
-    <div class="metrics-grid">
+    <div v-if="isLoading" class="metrics-grid" aria-busy="true" aria-label="Loading sales metrics">
+      <div v-for="n in 3" :key="'metric-skel-' + n" class="metric-card">
+        <div class="skel-line skel-label shimmer"></div>
+        <div class="skel-line skel-val shimmer"></div>
+        <div class="skel-line skel-foot shimmer"></div>
+      </div>
+    </div>
+    <div v-else class="metrics-grid">
       <div class="metric-card">
         <span class="metric-label">Gross Revenue</span>
         <span class="metric-value revenue-color tabular-nums">
           ₱{{ reportData.metrics.total_revenue.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
         </span>
-        <span class="metric-foot">100% mathematically balanced</span>
+        <span class="metric-foot">Completed order revenue</span>
       </div>
 
       <div class="metric-card">
@@ -190,15 +191,27 @@ function setPeriod(period) {
           </tr>
         </thead>
         <tbody>
+          <template v-if="isLoading">
+            <tr v-for="n in 4" :key="'rank-skel-' + n">
+              <td><div class="skel-line skel-rank shimmer"></div></td>
+              <td><div class="skel-line skel-item-name shimmer"></div></td>
+              <td class="text-right"><div class="skel-line skel-num skel-ml-auto shimmer"></div></td>
+              <td class="text-right"><div class="skel-line skel-num skel-ml-auto shimmer"></div></td>
+            </tr>
+          </template>
+          <tr v-else-if="reportData.top_selling_items.length === 0">
+            <td colspan="4" class="empty-ranking-cell">No completed sales recorded for this period yet.</td>
+          </tr>
           <tr
+            v-else
             v-for="(item, idx) in reportData.top_selling_items"
-            :key="item.menu_item_id"
+            :key="item.menu_item_id || idx"
           >
             <td class="tabular-nums font-bold">#{{ idx + 1 }}</td>
             <td class="font-semibold">{{ item.name }}</td>
             <td class="text-right tabular-nums">{{ item.quantity_sold }}</td>
             <td class="text-right font-bold tabular-nums">
-              ₱{{ item.total_sales.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+              ₱{{ Number(item.total_sales || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
             </td>
           </tr>
         </tbody>
@@ -250,7 +263,11 @@ function setPeriod(period) {
   font-weight: 600;
   cursor: pointer;
   color: var(--color-text-secondary);
-  transition: all 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.period-pill:active {
+  transform: scale(0.96);
 }
 
 .period-pill.active {
@@ -431,5 +448,39 @@ function setPeriod(period) {
 .font-semibold {
   font-weight: 600;
 }
+
+.empty-ranking-cell {
+  text-align: center;
+  padding: 32px 14px !important;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background-size: 200% 100%;
+  animation: report-shimmer 1.6s linear infinite;
+}
+
+@keyframes report-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
+
+.skel-line {
+  border-radius: var(--radius-sm, 4px);
+}
+
+.skel-label { width: 110px; height: 12px; margin-bottom: 8px; }
+.skel-val { width: 140px; height: 30px; margin-bottom: 6px; }
+.skel-foot { width: 130px; height: 12px; }
+.skel-rank { width: 32px; height: 14px; }
+.skel-item-name { width: 160px; height: 14px; }
+.skel-num { width: 64px; height: 14px; }
+.skel-ml-auto { margin-left: auto; }
 </style>
 

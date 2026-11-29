@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../../services/api'
 import BaseButton from '../common/BaseButton.vue'
 import BaseModal from '../common/BaseModal.vue'
+import ConfirmModal from '../common/ConfirmModal.vue'
 
 const props = defineProps({
   readOnly: {
@@ -37,6 +38,7 @@ const editingId = ref(null)
 const formError = ref('')
 const fieldErrors = ref({})
 
+const isResettingStock = ref(false)
 const imageFile = ref(null)
 const imagePreviewUrl = ref('')
 const removeExistingImage = ref(false)
@@ -47,6 +49,7 @@ const formData = ref({
   category: 'Meals',
   price: 60,
   quantity: 50,
+  daily_stock_limit: 50,
   description: '',
   is_active: true,
 })
@@ -81,6 +84,7 @@ function selectScopeTab(tab) {
 
 function normalizeItem(item) {
   const currentStock = Number(item.quantity ?? item.current_stock ?? item.stock ?? 0)
+  const dailyStockLimit = Number(item.daily_stock_limit ?? currentStock)
   const orderedCount = Number(item.ordered_count ?? 0)
   return {
     ...item,
@@ -88,6 +92,7 @@ function normalizeItem(item) {
     desc: item.desc || item.description || '',
     price: Number(item.price ?? 0),
     current_stock: currentStock,
+    daily_stock_limit: dailyStockLimit,
     quantity: currentStock,
     ordered_count: orderedCount,
     is_active: item.is_active !== undefined ? Boolean(item.is_active) : true,
@@ -206,7 +211,7 @@ const categorySections = computed(() => {
 })
 
 function getStockBarPercent(item) {
-  const total = item.current_stock + item.ordered_count
+  const total = Math.max(Number(item.daily_stock_limit || 0), Number(item.current_stock || 0) + Number(item.ordered_count || 0))
   if (item.is_sold_out || item.current_stock <= 0) return 0
   if (total <= 0) return 100
   return Math.max(4, Math.min(100, Math.round((item.current_stock / total) * 100)))
@@ -247,6 +252,7 @@ function openCreateModal() {
     category: activeCategory.value !== 'All' ? activeCategory.value : 'Meals',
     price: 60,
     quantity: 50,
+    daily_stock_limit: 50,
     description: '',
     is_active: true,
   }
@@ -269,6 +275,7 @@ function openEditModal(item, focusMessage = '') {
     category: item.category,
     price: item.price,
     quantity: item.current_stock,
+    daily_stock_limit: item.daily_stock_limit ?? item.current_stock,
     description: item.desc || '',
     is_active: isActiveToday(item),
   }
@@ -348,6 +355,11 @@ function validateForm() {
     errors.quantity = 'Enter a whole number between 0 and 9,999.'
   }
 
+  const dailyRaw = Number(formData.value.daily_stock_limit)
+  if (!Number.isInteger(dailyRaw) || dailyRaw < 0 || dailyRaw > 9999) {
+    errors.daily_stock_limit = 'Enter a whole number between 0 and 9,999.'
+  }
+
   fieldErrors.value = errors
   return Object.keys(errors).length === 0
 }
@@ -360,11 +372,13 @@ async function handleSaveItem() {
   isSaving.value = true
 
   const qtyVal = Math.max(0, Math.floor(Number(formData.value.quantity) || 0))
+  const dailyStockVal = Math.max(0, Math.floor(Number(formData.value.daily_stock_limit) || 0))
   const payload = new FormData()
   payload.append('name', formData.value.name.trim())
   payload.append('category', formData.value.category)
   payload.append('price', String(Number(formData.value.price)))
   payload.append('quantity', String(qtyVal))
+  payload.append('daily_stock_limit', String(dailyStockVal))
   payload.append('description', formData.value.description.trim())
   payload.append('is_active', formData.value.is_active ? '1' : '0')
   if (isEditing.value && qtyVal > 0) {
@@ -466,20 +480,85 @@ async function toggleSoldOut(item) {
   }
 }
 
-async function handleDeleteItem() {
+const confirmModal = ref({
+  isOpen: false,
+  action: null,
+  title: '',
+  message: '',
+  confirmLabel: 'Confirm',
+  confirmVariant: 'primary',
+})
+
+function closeConfirmModal() {
+  confirmModal.value.isOpen = false
+  confirmModal.value.action = null
+}
+
+function handleResetDailyStock() {
+  if (props.readOnly || isResettingStock.value) return
+  confirmModal.value = {
+    isOpen: true,
+    action: 'reset_stock',
+    title: "Reset Today's Stock",
+    message: 'Reset current stock of all active menu items back to their Daily Stock limit?',
+    confirmLabel: 'Reset All Stock',
+    confirmVariant: 'primary',
+  }
+}
+
+async function executeResetDailyStock() {
+  isResettingStock.value = true
+  try {
+    const res = await api.post('/admin/menu/reset-daily-stock')
+    const count = res.data?.updated_count ?? 0
+    await fetchAdminMenu()
+    showToast(`Reset stock for ${count} active menu ${count === 1 ? 'item' : 'items'}`)
+  } catch (err) {
+    showToast(err.message || 'Could not reset daily stock.', 'warning')
+  } finally {
+    isResettingStock.value = false
+    closeConfirmModal()
+  }
+}
+
+function handleDeleteItem() {
   if (props.readOnly || !editingId.value) return
-  if (!confirm('Permanently delete this menu item?')) return
+  const itemName = formData.value.name.trim() || 'this menu item'
+  confirmModal.value = {
+    isOpen: true,
+    action: 'delete_item',
+    title: 'Delete Menu Item',
+    message: `Permanently delete "${itemName}"? This action cannot be undone.`,
+    confirmLabel: 'Delete Item',
+    confirmVariant: 'danger',
+  }
+}
+
+async function executeDeleteItem() {
+  if (props.readOnly || !editingId.value) {
+    closeConfirmModal()
+    return
+  }
 
   const targetId = editingId.value
   const deletedName = formData.value.name
   items.value = items.value.filter((i) => i.id !== targetId)
   isModalOpen.value = false
+  closeConfirmModal()
 
   try {
     await api.delete(`/admin/menu/${targetId}`)
     showToast(`Deleted "${deletedName}"`)
   } catch {
     fetchAdminMenu()
+  }
+}
+
+async function handleConfirmModalAction() {
+  if (confirmModal.value.action === 'reset_stock') {
+    await executeResetDailyStock()
+  } else if (confirmModal.value.action === 'delete_item') {
+    await executeDeleteItem()
   }
 }
 </script>
@@ -492,14 +571,31 @@ async function handleDeleteItem() {
         {{ readOnly ? 'Canteen Menu & Availability' : 'Menu Management' }}
       </h1>
 
-      <BaseButton v-if="!readOnly" variant="primary" size="md" @click="openCreateModal">
-        <span class="btn-with-icon">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Add Menu Item
-        </span>
-      </BaseButton>
+      <div v-if="!readOnly" class="header-actions">
+        <BaseButton
+          variant="outline"
+          size="md"
+          :disabled="isResettingStock || isLoading"
+          @click="handleResetDailyStock"
+        >
+          <span class="btn-with-icon">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            {{ isResettingStock ? 'Resetting...' : "Reset Today's Stock" }}
+          </span>
+        </BaseButton>
+
+        <BaseButton variant="primary" size="md" @click="openCreateModal">
+          <span class="btn-with-icon">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add Menu Item
+          </span>
+        </BaseButton>
+      </div>
     </header>
 
     <!-- Top Menu Scope Navbar + Compact Search & Filter under Add Menu Item -->
@@ -736,7 +832,7 @@ async function handleDeleteItem() {
                       <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
                       <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
                     </svg>
-                    <strong>{{ item.current_stock }}</strong> left
+                    <strong>{{ item.current_stock }}</strong> / {{ item.daily_stock_limit }} left
                   </span>
                   <span class="qty-ordered tabular-nums">
                     <svg class="ui-icon-xs metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -901,7 +997,7 @@ async function handleDeleteItem() {
           </div>
 
           <div class="form-group flex-1">
-            <label for="itemQuantity" class="form-label">Quantity *</label>
+            <label for="itemQuantity" class="form-label">Current Stock *</label>
             <input
               id="itemQuantity"
               v-model.number="formData.quantity"
@@ -914,6 +1010,22 @@ async function handleDeleteItem() {
               required
             />
             <span v-if="fieldErrors.quantity" class="field-error">{{ fieldErrors.quantity }}</span>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="itemDailyStock" class="form-label">Daily Stock *</label>
+            <input
+              id="itemDailyStock"
+              v-model.number="formData.daily_stock_limit"
+              type="number"
+              min="0"
+              max="9999"
+              step="1"
+              class="form-input tabular-nums"
+              :class="{ invalid: fieldErrors.daily_stock_limit }"
+              required
+            />
+            <span v-if="fieldErrors.daily_stock_limit" class="field-error">{{ fieldErrors.daily_stock_limit }}</span>
           </div>
         </div>
 
@@ -958,6 +1070,18 @@ async function handleDeleteItem() {
         </div>
       </template>
     </BaseModal>
+
+    <!-- Confirmation Modal -->
+    <ConfirmModal
+      :is-open="confirmModal.isOpen"
+      :title="confirmModal.title"
+      :message="confirmModal.message"
+      :confirm-label="confirmModal.confirmLabel"
+      :confirm-variant="confirmModal.confirmVariant"
+      :is-loading="isResettingStock"
+      @confirm="handleConfirmModalAction"
+      @cancel="closeConfirmModal"
+    />
   </div>
 </template>
 
@@ -974,6 +1098,13 @@ async function handleDeleteItem() {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .page-heading {
