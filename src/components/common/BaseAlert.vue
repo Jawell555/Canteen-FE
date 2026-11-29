@@ -1,4 +1,6 @@
 <script setup>
+import { useId } from 'vue'
+
 defineProps({
   variant: {
     type: String,
@@ -13,15 +15,31 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  role: {
+    type: String,
+    default: 'alert',
+  },
+  ariaLive: {
+    type: String,
+    default: null,
+  },
 })
 
 defineEmits(['dismiss'])
+
+const titleId = useId()
 </script>
 
 <template>
-  <div class="base-alert" :class="`alert-${variant}`" role="alert">
+  <div
+    class="base-alert"
+    :class="`alert-${variant}`"
+    :role="role || undefined"
+    :aria-live="ariaLive || undefined"
+    :aria-labelledby="role === 'region' && title ? titleId : undefined"
+  >
     <div class="alert-content">
-      <h4 v-if="title" class="alert-title">{{ title }}</h4>
+      <p v-if="title" :id="titleId" class="alert-title">{{ title }}</p>
       <div class="alert-body">
         <slot />
       </div>
@@ -57,7 +75,7 @@ defineEmits(['dismiss'])
 
 .alert-title {
   font-weight: 700;
-  margin-bottom: 4px;
+  margin: 0 0 4px;
 }
 
 .alert-close {

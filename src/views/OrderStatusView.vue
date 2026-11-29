@@ -96,13 +96,19 @@ onUnmounted(() => {
     <!-- Empty Tracking State -->
     <div v-if="!activeOrderId || (!order && !isLoading)" class="status-card text-center empty-state" style="text-align: center; padding: 48px 24px;">
       <span class="empty-icon" style="font-size: 44px; display: block; margin-bottom: 12px;" aria-hidden="true">📋</span>
-      <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 8px; color: var(--color-text-primary);">No Active Order to Track</h2>
+      <h1 style="font-size: 20px; font-weight: 800; margin: 0 0 8px; color: var(--color-text-primary);">No Active Order to Track</h1>
       <p style="font-size: 14px; color: var(--color-text-secondary); max-width: 420px; margin: 0 auto 24px; line-height: 1.5;">
         You don't have an active meal order in progress. Browse today's canteen specials to place an order and track its real-time kitchen preparation!
       </p>
       <BaseButton variant="primary" size="md" @click="router.push('/')">
         Browse Today's Menu
       </BaseButton>
+    </div>
+
+    <!-- Loading Order State -->
+    <div v-else-if="isLoading && !order" class="status-card" style="padding: 48px 24px;">
+      <h1 style="font-size: 20px; font-weight: 800; margin: 0 0 8px; color: var(--color-text-primary);">Tracking Your Order…</h1>
+      <p style="font-size: 14px; color: var(--color-text-secondary);">Fetching live kitchen queue status.</p>
     </div>
 
     <!-- Active Order Card -->
@@ -112,8 +118,10 @@ onUnmounted(() => {
         v-if="order.status === 'pending' && isHoldActive"
         variant="warning"
         title="Payment Hold Active"
+        role="region"
+        aria-live="off"
       >
-        Your meal reservation expires in <strong class="tabular-nums">{{ formattedHoldTime }}</strong>.
+        Your meal reservation expires in <strong class="tabular-nums" aria-live="off">{{ formattedHoldTime }}</strong>.
       </BaseAlert>
 
       <!-- Ready for pickup alert if ready -->

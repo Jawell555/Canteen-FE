@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
@@ -23,12 +23,60 @@ const {
   getCheckoutItems,
 } = useCart()
 
+const gcashQrImageUrl = import.meta.env.VITE_GCASH_QR_URL || ''
+const gcashAccountName = import.meta.env.VITE_GCASH_ACCOUNT_NAME || 'Canteena Campus Canteen'
+const gcashAccountNumber = import.meta.env.VITE_GCASH_ACCOUNT_NUMBER || '0917 000 0000'
+const qrImageFailed = ref(false)
+
 const customerName = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref('gcash')
 const gcashRef = ref('')
+const proofImageFile = ref(null)
+const proofPreviewUrl = ref('')
+const proofInputRef = ref(null)
+const proofError = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+
+function revokeProofPreview() {
+  if (proofPreviewUrl.value && proofPreviewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+  }
+}
+
+function handleProofFileChange(event) {
+  proofError.value = ''
+  const file = event.target?.files?.[0]
+  if (!file) return
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  if (!allowedTypes.includes(file.type)) {
+    proofError.value = 'Unsupported format. Please upload a JPG, PNG, WEBP, or GIF image.'
+    if (proofInputRef.value) proofInputRef.value.value = ''
+    return
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    proofError.value = 'Screenshot proof must be 10 MB or smaller.'
+    if (proofInputRef.value) proofInputRef.value.value = ''
+    return
+  }
+
+  revokeProofPreview()
+  proofImageFile.value = file
+  proofPreviewUrl.value = URL.createObjectURL(file)
+}
+
+function clearProofImage() {
+  revokeProofPreview()
+  proofImageFile.value = null
+  proofPreviewUrl.value = ''
+  proofError.value = ''
+  if (proofInputRef.value) {
+    proofInputRef.value.value = ''
+  }
+}
 
 onMounted(() => {
   if (user.value) {
@@ -41,14 +89,18 @@ onMounted(() => {
   }
 })
 
+onUnmounted(() => {
+  revokeProofPreview()
+})
+
 async function handlePlaceOrder() {
   errorMessage.value = ''
   if (!customerName.value.trim()) {
     errorMessage.value = 'Please enter your name for pickup callout.'
     return
   }
-  if (paymentMethod.value === 'gcash' && !gcashRef.value.trim()) {
-    errorMessage.value = 'Please enter your GCash reference number.'
+  if (paymentMethod.value === 'gcash' && !gcashRef.value.trim() && !proofImageFile.value) {
+    errorMessage.value = 'Please provide a GCash reference number or upload your payment screenshot proof.'
     return
   }
 
@@ -62,15 +114,32 @@ async function handlePlaceOrder() {
       custom_notes: it.custom_notes || '',
     }))
 
-    const payload = {
-      customer_name: customerName.value.trim(),
-      customer_phone: customerPhone.value.trim() || null,
-      payment_method: paymentMethod.value,
-      reference_number: paymentMethod.value === 'gcash' ? gcashRef.value.trim() : null,
-      items: checkoutItems,
-    }
+    let response
+    if (paymentMethod.value === 'gcash' && proofImageFile.value) {
+      const formData = new FormData()
+      formData.append('customer_name', customerName.value.trim())
+      if (customerPhone.value.trim()) {
+        formData.append('customer_phone', customerPhone.value.trim())
+      }
+      formData.append('payment_method', paymentMethod.value)
+      if (gcashRef.value.trim()) {
+        formData.append('reference_number', gcashRef.value.trim())
+      }
+      formData.append('proof_image', proofImageFile.value)
+      formData.append('items', JSON.stringify(checkoutItems))
 
-    const response = await api.post('/orders/checkout', payload)
+      response = await api.upload('/orders/checkout', formData)
+    } else {
+      const payload = {
+        customer_name: customerName.value.trim(),
+        customer_phone: customerPhone.value.trim() || null,
+        payment_method: paymentMethod.value,
+        reference_number: paymentMethod.value === 'gcash' ? gcashRef.value.trim() : null,
+        items: checkoutItems,
+      }
+
+      response = await api.post('/orders/checkout', payload)
+    }
     const orderData = response.data?.order || response.data
     const orderUuid = response.data?.order_uuid || orderData?.uuid || orderData?.id
     const queueNumber = response.data?.queue_number || orderData?.formatted_queue_number || '#001'
@@ -130,8 +199,13 @@ async function handlePlaceOrder() {
       <!-- Active Checkout Flow -->
       <div v-else>
         <!-- 10-Minute Reservation Alert banner -->
-        <BaseAlert variant="warning" title="10-Minute Stock Reservation Active">
-          Your items are temporarily reserved for <strong class="tabular-nums">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
+        <BaseAlert
+          variant="warning"
+          title="10-Minute Stock Reservation Active"
+          role="region"
+          aria-live="off"
+        >
+          Your items are temporarily reserved for <strong class="tabular-nums" aria-live="off">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
         </BaseAlert>
 
         <BaseAlert
@@ -187,16 +261,114 @@ async function handlePlaceOrder() {
 
               <!-- GCash Fields -->
               <div v-if="paymentMethod === 'gcash'" class="gcash-fields">
+                <div class="gcash-qr-card">
+                  <div class="gcash-qr-frame">
+                    <img
+                      v-if="gcashQrImageUrl && !qrImageFailed"
+                      :src="gcashQrImageUrl"
+                      alt="GCash merchant QR code"
+                      class="gcash-qr-img"
+                      @error="qrImageFailed = true"
+                    />
+                    <svg
+                      v-else
+                      class="gcash-qr-svg"
+                      viewBox="0 0 120 120"
+                      role="img"
+                      aria-label="GCash payment QR code"
+                    >
+                      <rect width="120" height="120" rx="8" fill="#ffffff" />
+                      <!-- Finder squares -->
+                      <rect x="10" y="10" width="28" height="28" rx="3" fill="none" stroke="#1c1917" stroke-width="4" />
+                      <rect x="18" y="18" width="12" height="12" fill="#1c1917" />
+                      <rect x="82" y="10" width="28" height="28" rx="3" fill="none" stroke="#1c1917" stroke-width="4" />
+                      <rect x="90" y="18" width="12" height="12" fill="#1c1917" />
+                      <rect x="10" y="82" width="28" height="28" rx="3" fill="none" stroke="#1c1917" stroke-width="4" />
+                      <rect x="18" y="90" width="12" height="12" fill="#1c1917" />
+                      <!-- Data modules -->
+                      <rect x="46" y="12" width="6" height="6" fill="#1c1917" />
+                      <rect x="58" y="12" width="6" height="6" fill="#1c1917" />
+                      <rect x="70" y="18" width="6" height="6" fill="#1c1917" />
+                      <rect x="46" y="24" width="12" height="6" fill="#1c1917" />
+                      <rect x="64" y="30" width="12" height="6" fill="#1c1917" />
+                      <rect x="12" y="46" width="6" height="12" fill="#1c1917" />
+                      <rect x="24" y="52" width="12" height="6" fill="#1c1917" />
+                      <rect x="42" y="46" width="8" height="8" fill="#007dfe" />
+                      <rect x="54" y="44" width="12" height="12" rx="2" fill="#007dfe" />
+                      <rect x="70" y="46" width="8" height="8" fill="#007dfe" />
+                      <rect x="44" y="60" width="32" height="6" fill="#1c1917" />
+                      <rect x="84" y="46" width="10" height="6" fill="#1c1917" />
+                      <rect x="100" y="52" width="10" height="12" fill="#1c1917" />
+                      <rect x="12" y="68" width="18" height="6" fill="#1c1917" />
+                      <rect x="34" y="70" width="6" height="6" fill="#1c1917" />
+                      <rect x="48" y="72" width="12" height="8" fill="#1c1917" />
+                      <rect x="66" y="70" width="12" height="6" fill="#1c1917" />
+                      <rect x="84" y="68" width="14" height="8" fill="#1c1917" />
+                      <rect x="46" y="86" width="8" height="8" fill="#1c1917" />
+                      <rect x="60" y="84" width="12" height="6" fill="#1c1917" />
+                      <rect x="78" y="84" width="10" height="10" fill="#1c1917" />
+                      <rect x="94" y="88" width="16" height="6" fill="#1c1917" />
+                      <rect x="48" y="100" width="16" height="10" fill="#1c1917" />
+                      <rect x="72" y="98" width="12" height="12" fill="#1c1917" />
+                      <rect x="92" y="102" width="16" height="8" fill="#1c1917" />
+                    </svg>
+                  </div>
+                  <div class="gcash-qr-meta">
+                    <span class="gcash-badge">GCash Scan to Pay</span>
+                    <strong class="gcash-account-name">{{ gcashAccountName }}</strong>
+                    <span class="gcash-account-number tabular-nums">{{ gcashAccountNumber }}</span>
+                    <span class="gcash-amount-due">
+                      Amount due: <strong class="tabular-nums">{{ formattedSubtotal }}</strong>
+                    </span>
+                  </div>
+                </div>
+
                 <div class="form-group">
-                  <label for="gcashRef" class="form-label">GCash Reference Number *</label>
+                  <label for="gcashRef" class="form-label">GCash Reference Number</label>
                   <input
                     id="gcashRef"
                     v-model="gcashRef"
                     type="text"
                     class="form-input tabular-nums"
                     placeholder="e.g., 902148192031"
-                    required
                   />
+                </div>
+
+                <div class="form-group">
+                  <label for="gcashProof" class="form-label">Payment Screenshot Proof</label>
+                  <div class="proof-upload-controls">
+                    <input
+                      id="gcashProof"
+                      ref="proofInputRef"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      class="sr-only-input"
+                      @change="handleProofFileChange"
+                    />
+                    <label for="gcashProof" class="proof-upload-btn">
+                      {{ proofImageFile ? 'Change Screenshot' : 'Upload GCash Screenshot' }}
+                    </label>
+                    <button
+                      v-if="proofImageFile"
+                      type="button"
+                      class="proof-remove-btn"
+                      @click="clearProofImage"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <span class="proof-hint">
+                    Provide your reference number, screenshot proof (JPG, PNG, WEBP, GIF up to 10 MB), or both.
+                  </span>
+                  <p v-if="proofError" class="proof-error" role="alert">{{ proofError }}</p>
+                  <div v-if="proofPreviewUrl" class="proof-preview-card">
+                    <img
+                      :src="proofPreviewUrl"
+                      alt="Selected GCash payment proof preview"
+                      class="proof-preview-img"
+                    />
+                    <span class="proof-file-name">{{ proofImageFile?.name }}</span>
+                  </div>
                 </div>
               </div>
 
@@ -228,6 +400,7 @@ async function handlePlaceOrder() {
                     <button
                       type="button"
                       class="qty-btn"
+                      :aria-label="`Decrease quantity of ${item.name}`"
                       @click="updateQuantity(item.id, item.quantity - 1)"
                     >
                       -
@@ -236,6 +409,7 @@ async function handlePlaceOrder() {
                     <button
                       type="button"
                       class="qty-btn"
+                      :aria-label="`Increase quantity of ${item.name}`"
                       @click="updateQuantity(item.id, item.quantity + 1)"
                     >
                       +
@@ -245,7 +419,7 @@ async function handlePlaceOrder() {
                   <button
                     type="button"
                     class="remove-btn"
-                    aria-label="Remove item"
+                    :aria-label="`Remove ${item.name} from order`"
                     @click="removeItem(item.id)"
                   >
                     &times;
@@ -411,11 +585,172 @@ async function handlePlaceOrder() {
 }
 
 .gcash-fields {
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
   background-color: var(--color-bg-subtle);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-subtle);
   margin-left: 24px;
+}
+
+.gcash-qr-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.gcash-qr-frame {
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+  padding: 6px;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gcash-qr-img,
+.gcash-qr-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.gcash-qr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gcash-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1d4ed8;
+  background-color: #dbeafe;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.gcash-account-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.gcash-account-number {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.gcash-amount-due {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  margin-top: 2px;
+}
+
+.sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.proof-upload-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.proof-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--color-primary-base);
+  background-color: var(--color-bg-surface);
+  color: var(--color-primary-base);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.proof-upload-btn:hover {
+  background-color: var(--color-primary-subtle);
+}
+
+.proof-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--status-danger-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.proof-hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.proof-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--status-danger-text);
+}
+
+.proof-preview-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.proof-preview-img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.proof-file-name {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .summary-items {
@@ -426,8 +761,10 @@ async function handlePlaceOrder() {
 
 .summary-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   font-size: 14px;
   padding: 6px 0;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -466,14 +803,22 @@ async function handlePlaceOrder() {
 .qty-btn {
   background: transparent;
   border: none;
-  padding: 2px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   font-weight: bold;
-  font-size: 14px;
+  font-size: 16px;
+  color: var(--color-text-primary);
 }
 
 .qty-val {
   padding: 0 4px;
+  min-width: 20px;
+  text-align: center;
   font-weight: 600;
   font-size: 13px;
 }
@@ -488,9 +833,15 @@ async function handlePlaceOrder() {
   background: transparent;
   border: none;
   color: var(--status-danger-accent);
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
-  padding: 0 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
 }
 
 .summary-divider {
@@ -516,6 +867,17 @@ async function handlePlaceOrder() {
 @media (max-width: 768px) {
   .checkout-grid {
     grid-template-columns: 1fr;
+  }
+
+  .gcash-fields {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .gcash-qr-card {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

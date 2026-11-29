@@ -64,7 +64,7 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
     <!-- Empty State -->
     <div v-else-if="items.length === 0" class="empty-menu-card">
       <span class="empty-icon" aria-hidden="true">🍽️</span>
-      <h3 class="empty-title">No items found</h3>
+      <h2 class="empty-title">No items found</h2>
       <p class="empty-sub">There are no dishes in this category right now. Please choose another tab.</p>
     </div>
 
@@ -106,7 +106,7 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
         </div>
 
         <div class="item-details">
-          <h3 class="item-name">{{ item.name }}</h3>
+          <h2 class="item-name">{{ item.name }}</h2>
           <p class="item-desc">{{ item.desc }}</p>
           <div class="item-footer">
             <span class="item-price tabular-nums">₱{{ item.price.toFixed(2) }}</span>
