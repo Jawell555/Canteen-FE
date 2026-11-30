@@ -246,39 +246,9 @@ const displaySections = computed(() => {
         :key="section.id"
         class="category-section"
       >
-        <div class="item-img-placeholder">
-          <button
-            v-if="isLoggedIn"
-            type="button"
-            class="favorite-heart-btn"
-            :class="{ active: item.isFavorite }"
-            :aria-label="item.isFavorite ? 'Remove from favorites' : 'Add to favorites'"
-            @click.stop="$emit('toggle-favorite', item)"
-          >
-            {{ item.isFavorite ? '❤️' : '🤍' }}
-          </button>
-          <img
-            v-if="isImageUrl(item.image_url)"
-            :src="item.image_url"
-            :alt="item.name"
-            class="food-photo"
-            loading="lazy"
-          />
-          <span v-else class="food-emoji" aria-hidden="true">{{ item.emoji || '🍽️' }}</span>
-          <BaseBadge
-            v-if="item.isSoldOut"
-            variant="danger"
-            class="stock-badge"
-          >
-            Unavailable
-          </BaseBadge>
-          <BaseBadge
-            v-else
-            variant="ready"
-            class="stock-badge"
-          >
-            Available ({{ item.stock }})
-          </BaseBadge>
+        <div class="category-section-header">
+          <h2 class="category-section-title">{{ section.name }}</h2>
+          <span class="category-section-count tabular-nums">{{ section.items.length }}</span>
         </div>
 
         <div class="items-grid">
