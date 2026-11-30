@@ -123,6 +123,47 @@ export function useAuth() {
   }
 
   /**
+   * Send a password reset confirmation link to the user's email
+   */
+  async function forgotPassword(email) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/forgot-password', { email })
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to send password reset email'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
+   * Reset password using the emailed confirmation token
+   */
+  async function resetPassword({ token: resetToken, email, password, password_confirmation }) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/reset-password', {
+        token: resetToken,
+        email,
+        password,
+        password_confirmation,
+      })
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to reset password'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
    * Fetch current authenticated user details from /auth/me
    */
   async function fetchUser() {
@@ -157,6 +198,8 @@ export function useAuth() {
     login,
     sendRegistrationOtp,
     register,
+    forgotPassword,
+    resetPassword,
     logout,
     fetchUser,
     setSession,

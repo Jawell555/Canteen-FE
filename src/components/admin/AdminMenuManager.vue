@@ -225,9 +225,9 @@ function getStockTone(item) {
 }
 
 function getStatusPill(item) {
-  if (!isActiveToday(item)) return { label: 'Inactive', tone: 'inactive' }
-  if (item.is_sold_out || item.current_stock <= 0) return { label: 'Sold Out', tone: 'danger' }
-  return { label: 'Active', tone: 'active' }
+  if (!isActiveToday(item)) return { label: 'Unavailable', tone: 'inactive' }
+  if (item.is_sold_out || item.current_stock <= 0) return { label: 'Unavailable', tone: 'danger' }
+  return { label: 'Available', tone: 'active' }
 }
 
 function resetFilters() {
@@ -668,9 +668,9 @@ async function handleConfirmModalAction() {
           </svg>
           <select v-model="statusFilter" class="filter-select" aria-label="Filter by status">
             <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option v-if="menuScopeTab === 'all'" value="inactive">Inactive</option>
-            <option v-if="menuScopeTab === 'all'" value="sold_out">Sold Out</option>
+            <option value="active">Available</option>
+            <option v-if="menuScopeTab === 'all'" value="inactive">Unavailable (Inactive)</option>
+            <option v-if="menuScopeTab === 'all'" value="sold_out">Unavailable (Sold Out)</option>
             <option value="low_stock">Low Qty (≤ 10)</option>
           </select>
         </div>

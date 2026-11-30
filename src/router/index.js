@@ -26,10 +26,16 @@ const routes = [
     meta: { title: 'My Profile & History — Canteena' },
   },
   {
-  path: '/settings',
-  name: 'settings',
-  component: () => import('../views/SettingsView.vue'),
-  meta: { title: 'Settings — Canteena' },
+    path: '/settings',
+    name: 'settings',
+    component: () => import('../views/SettingsView.vue'),
+    meta: { title: 'Settings — Canteena' },
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('../views/ResetPasswordView.vue'),
+    meta: { title: 'Reset Password — Canteena' },
   },
   {
     path: '/staff',

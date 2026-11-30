@@ -105,14 +105,14 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
             variant="danger"
             class="stock-badge"
           >
-            Sold Out
+            Unavailable
           </BaseBadge>
           <BaseBadge
             v-else
             variant="ready"
             class="stock-badge"
           >
-            In Stock ({{ item.stock }})
+            Available ({{ item.stock }})
           </BaseBadge>
         </div>
 

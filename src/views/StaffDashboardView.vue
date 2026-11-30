@@ -145,7 +145,7 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
           @click="toggleSoldOut(item.id)"
         >
           {{ item.emoji }} {{ item.name }}
-          <span class="stock-sub tabular-nums">({{ item.isSoldOut ? 'Sold Out' : item.stock }})</span>
+          <span class="stock-sub tabular-nums">({{ item.isSoldOut ? 'Unavailable' : item.stock }})</span>
         </button>
       </div>
     </header>

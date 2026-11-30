@@ -620,7 +620,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
                   v-if="getLiveItemStock(item).remaining <= 0"
                   class="item-stock-tag sold-out"
                 >
-                  Out of stock
+                  Unavailable
                 </span>
                 <span
                   v-else-if="getLiveItemStock(item).remaining < item.quantity"
@@ -665,7 +665,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
                   :disabled="!getOrderStockSummary(order).canReorder"
                   @click="handleReorder(order)"
                 >
-                  {{ getOrderStockSummary(order).canReorder ? '↻ Buy Again' : 'Out of Stock' }}
+                  {{ getOrderStockSummary(order).canReorder ? '↻ Buy Again' : 'Unavailable' }}
                 </BaseButton>
               </div>
             </footer>
@@ -722,7 +722,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
                 variant="danger"
                 size="sm"
               >
-                Sold Out
+                Unavailable
               </BaseBadge>
               <BaseBadge
                 v-else
@@ -745,7 +745,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
             >
               {{
                 getLiveItemStock(fav).isSoldOut
-                  ? 'Sold Out'
+                  ? 'Unavailable'
                   : getLiveItemStock(fav).remaining <= 0
                     ? 'Max in Cart'
                     : '+ Add to Cart'

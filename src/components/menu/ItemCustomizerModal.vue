@@ -112,7 +112,7 @@ function handleSubmit() {
           v-if="item.isSoldOut"
           variant="danger"
         >
-          Sold Out
+          Unavailable
         </BaseBadge>
         <BaseBadge
           v-else-if="remainingAvailable <= 0"

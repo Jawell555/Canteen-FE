@@ -15,20 +15,66 @@ const props = defineProps({
 const emit = defineEmits(['close', 'switch-to-register'])
 
 const router = useRouter()
-const { login, logout, isLoading } = useAuth()
+const { login, logout, forgotPassword, isLoading } = useAuth()
 
+const step = ref('login') // 'login' | 'forgot'
 const email = ref('')
 const password = ref('')
+const forgotEmail = ref('')
+const forgotSent = ref(false)
 const errorMessage = ref('')
+const successMessage = ref('')
 
 function handleClose() {
+  step.value = 'login'
+  forgotSent.value = false
   errorMessage.value = ''
+  successMessage.value = ''
   emit('close')
 }
 
 function handleSwitchToRegister() {
+  step.value = 'login'
+  forgotSent.value = false
   errorMessage.value = ''
+  successMessage.value = ''
   emit('switch-to-register')
+}
+
+function openForgotPassword() {
+  errorMessage.value = ''
+  successMessage.value = ''
+  forgotSent.value = false
+  if (!forgotEmail.value && email.value.trim()) {
+    forgotEmail.value = email.value.trim().toLowerCase()
+  }
+  step.value = 'forgot'
+}
+
+function backToLogin() {
+  errorMessage.value = ''
+  successMessage.value = ''
+  forgotSent.value = false
+  step.value = 'login'
+}
+
+async function handleSendForgotPassword() {
+  errorMessage.value = ''
+  successMessage.value = ''
+
+  const trimmedEmail = forgotEmail.value.trim().toLowerCase()
+  if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    errorMessage.value = 'Please enter your registered email address.'
+    return
+  }
+
+  try {
+    const data = await forgotPassword(trimmedEmail)
+    forgotSent.value = true
+    successMessage.value = `A password reset confirmation link has been sent to ${data?.email || trimmedEmail}. Open the link in your email to set a new password.`
+  } catch (err) {
+    errorMessage.value = err?.message || 'Could not send password reset email.'
+  }
 }
 
 function handleKeyDown(e) {
@@ -121,9 +167,17 @@ async function handleLogin() {
           </button>
 
           <div class="login-header">
-            <span class="login-icon" aria-hidden="true">👤</span>
-            <h2 id="loginModalTitle" class="login-title">Customer Sign In</h2>
-            <p class="login-sub">Sign in to track orders and view your account</p>
+            <span class="login-icon" aria-hidden="true">{{ step === 'forgot' ? '🔑' : '👤' }}</span>
+            <h2 id="loginModalTitle" class="login-title">
+              {{ step === 'forgot' ? 'Forgot Password' : 'Customer Sign In' }}
+            </h2>
+            <p class="login-sub">
+              {{
+                step === 'forgot'
+                  ? 'Enter your email address to receive a password reset confirmation link'
+                  : 'Sign in to track orders and view your account'
+              }}
+            </p>
           </div>
 
           <BaseAlert
@@ -136,7 +190,17 @@ async function handleLogin() {
             {{ errorMessage }}
           </BaseAlert>
 
-          <form class="login-form" @submit.prevent="handleLogin">
+          <BaseAlert
+            v-if="successMessage"
+            variant="success"
+            class="mb-4"
+            :dismissible="true"
+            @dismiss="successMessage = ''"
+          >
+            {{ successMessage }}
+          </BaseAlert>
+
+          <form v-if="step === 'login'" class="login-form" @submit.prevent="handleLogin">
             <div class="form-group">
               <label for="customerLoginEmail" class="form-label">Email Address</label>
               <input
@@ -172,6 +236,55 @@ async function handleLogin() {
               :loading="isLoading"
             >
               {{ isLoading ? 'Signing In...' : 'Sign In' }}
+            </BaseButton>
+
+            <div class="forgot-link-row">
+              <button type="button" class="text-action-btn" @click="openForgotPassword">
+                Forgot Password?
+              </button>
+            </div>
+          </form>
+
+          <form v-else class="login-form" @submit.prevent="handleSendForgotPassword">
+            <div class="form-group">
+              <label for="customerForgotEmail" class="form-label">Email Address</label>
+              <input
+                id="customerForgotEmail"
+                v-model="forgotEmail"
+                type="email"
+                class="form-input"
+                placeholder="customer@canteen.local"
+                required
+                @input="
+                  () => {
+                    errorMessage = ''
+                    forgotSent = false
+                  }
+                "
+              />
+            </div>
+
+            <div class="forgot-actions-row">
+              <button type="button" class="text-action-btn" :disabled="isLoading" @click="backToLogin">
+                ← Back to Sign In
+              </button>
+            </div>
+
+            <BaseButton
+              variant="primary"
+              block
+              size="lg"
+              type="submit"
+              class="mt-2"
+              :loading="isLoading"
+            >
+              {{
+                isLoading
+                  ? 'Sending Reset Link...'
+                  : forgotSent
+                    ? 'Resend Reset Link'
+                    : 'Send Confirmation Link'
+              }}
             </BaseButton>
           </form>
 
@@ -333,6 +446,39 @@ async function handleLogin() {
 
 .switch-btn:hover {
   color: var(--color-primary-dark);
+}
+
+.forgot-link-row {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
+.forgot-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: var(--space-1);
+}
+
+.text-action-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.text-action-btn:hover:not(:disabled) {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+
+.text-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Transitions */
