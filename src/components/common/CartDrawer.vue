@@ -36,6 +36,39 @@ function getMenuQtyInCart(menuItemId) {
     .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
 }
 
+function getMaxQtyForLine(item) {
+  if (item.current_stock === undefined || item.current_stock === null) return 999
+  const otherQty = items.value
+    .filter((i) => i.menu_item_id === item.menu_item_id && i.id !== item.id)
+    .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
+  return Math.max(1, Math.min(999, Number(item.current_stock) - otherQty))
+}
+
+function handleCartQtyInput(item, event) {
+  const raw = event.target.value
+  if (raw === '') return
+  const parsed = Number.parseInt(raw, 10)
+  if (Number.isNaN(parsed) || parsed < 1) return
+  const maxQty = getMaxQtyForLine(item)
+  const clamped = Math.min(parsed, maxQty)
+  if (parsed > maxQty) {
+    event.target.value = String(clamped)
+  }
+  updateQuantity(item.id, clamped)
+}
+
+function handleCartQtyBlur(item, event) {
+  const parsed = Number.parseInt(event.target.value, 10)
+  if (Number.isNaN(parsed) || parsed < 1) {
+    event.target.value = String(item.quantity)
+    return
+  }
+  const maxQty = getMaxQtyForLine(item)
+  const clamped = Math.min(parsed, maxQty)
+  updateQuantity(item.id, clamped)
+  event.target.value = String(clamped)
+}
+
 function isAtStockLimit(item) {
   if (item.current_stock === undefined || item.current_stock === null) return false
   return getMenuQtyInCart(item.menu_item_id) >= Number(item.current_stock)
@@ -225,7 +258,17 @@ onUnmounted(() => {
                     >
                       −
                     </button>
-                    <span class="stepper-qty tabular-nums">{{ item.quantity }}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      class="stepper-qty-input tabular-nums"
+                      :value="item.quantity"
+                      min="1"
+                      :max="getMaxQtyForLine(item)"
+                      :aria-label="`Quantity for ${item.name}`"
+                      @input="handleCartQtyInput(item, $event)"
+                      @blur="handleCartQtyBlur(item, $event)"
+                    />
                     <button
                       type="button"
                       class="stepper-btn"
@@ -576,12 +619,29 @@ onUnmounted(() => {
   }
 }
 
-.stepper-qty {
-  min-width: 28px;
+.stepper-qty-input {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-left: 1px solid var(--color-border-subtle);
+  border-right: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-surface);
   text-align: center;
   font-size: 14px;
   font-weight: 700;
   color: var(--color-text-primary);
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.stepper-qty-input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-primary-focus);
+}
+
+.stepper-qty-input::-webkit-outer-spin-button,
+.stepper-qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .cart-item-subtotal {

@@ -10,7 +10,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['advance-status', 'view-proof', 'void-order'])
+const emit = defineEmits(['advance-status', 'view-proof', 'void-order', 'confirm-cash'])
 
 const isHoldExpired = computed(
   () =>
@@ -37,6 +37,10 @@ const formattedOrderTime = computed(() => {
 
 function handleNextStep() {
   if (props.order.status === 'pending') {
+    if (props.order.payment?.method !== 'gcash') {
+      emit('confirm-cash', props.order)
+      return
+    }
     emit('advance-status', { orderUuid: props.order.order_uuid, nextStatus: 'preparing' })
   } else if (props.order.status === 'preparing') {
     emit('advance-status', { orderUuid: props.order.order_uuid, nextStatus: 'ready' })
@@ -118,8 +122,23 @@ function handleVoidExpired() {
         📱 GCash: {{ order.payment.status === 'verified' ? 'Verified' : 'Unverified' }}
       </span>
       <span v-else class="payment-method-chip cash">
-        💵 Cash at Counter
+        💵 Cash at Counter{{ order.payment?.status === 'verified' ? ' • Paid' : '' }}
       </span>
+    </div>
+
+    <!-- Money Received & Sukli Transparency (shown in Kitchen Queue after confirming cash payment) -->
+    <div
+      v-if="order.payment?.method !== 'gcash' && order.payment?.cash_received != null"
+      class="cash-transparency-box"
+    >
+      <div class="cash-row">
+        <span>Money Received</span>
+        <strong class="tabular-nums">₱{{ Number(order.payment.cash_received).toFixed(2) }}</strong>
+      </div>
+      <div class="cash-row sukli-row">
+        <span>Sukli (Change)</span>
+        <strong class="tabular-nums">₱{{ Number(order.payment.change_amount ?? 0).toFixed(2) }}</strong>
+      </div>
     </div>
 
     <!-- Operational Touch Actions (>= 48px height) -->
@@ -314,6 +333,31 @@ function handleVoidExpired() {
 .payment-method-chip.cash {
   background-color: var(--color-bg-subtle);
   color: var(--color-text-secondary);
+}
+
+.cash-transparency-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background-color: var(--status-ready-bg);
+  border: 1px solid rgba(21, 128, 61, 0.25);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-text-primary);
+}
+
+.cash-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sukli-row {
+  color: var(--status-ready-text);
+  font-weight: 700;
+  border-top: 1px dashed rgba(21, 128, 61, 0.25);
+  padding-top: 4px;
 }
 
 .card-actions {

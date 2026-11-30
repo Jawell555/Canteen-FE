@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
@@ -32,6 +32,14 @@ function getMenuQtyInCart(menuItemId) {
     .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
 }
 
+function getMaxQtyForLine(item) {
+  if (item.current_stock === undefined || item.current_stock === null) return 999
+  const otherQty = items.value
+    .filter((i) => i.menu_item_id === item.menu_item_id && i.id !== item.id)
+    .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
+  return Math.max(1, Math.min(999, Number(item.current_stock) - otherQty))
+}
+
 function isAtStockLimit(item) {
   if (item.current_stock === undefined || item.current_stock === null) return false
   return getMenuQtyInCart(item.menu_item_id) >= Number(item.current_stock)
@@ -50,6 +58,7 @@ const isLoadingQr = ref(false)
 const isQrZoomOpen = ref(false)
 const proofFile = ref(null)
 const proofPreviewUrl = ref('')
+const proofInputRef = ref(null)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
@@ -67,6 +76,12 @@ watch(
   { immediate: true },
 )
 
+function revokeProofPreview() {
+  if (proofPreviewUrl.value && proofPreviewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+  }
+}
+
 async function fetchGcashQr() {
   isLoadingQr.value = true
   try {
@@ -81,25 +96,52 @@ async function fetchGcashQr() {
 
 function handleProofFileChange(event) {
   errorMessage.value = ''
-  const file = event.target.files?.[0]
+  const file = event.target?.files?.[0]
   if (!file) return
+
   if (file.size > 10 * 1024 * 1024) {
     errorMessage.value = 'Payment proof image must be smaller than 10 MB.'
+    if (proofInputRef.value) proofInputRef.value.value = ''
     return
   }
-  if (proofPreviewUrl.value) {
-    URL.revokeObjectURL(proofPreviewUrl.value)
-  }
+
+  revokeProofPreview()
   proofFile.value = file
   proofPreviewUrl.value = URL.createObjectURL(file)
 }
 
 function clearProofFile() {
-  if (proofPreviewUrl.value) {
-    URL.revokeObjectURL(proofPreviewUrl.value)
-    proofPreviewUrl.value = ''
-  }
+  revokeProofPreview()
+  proofPreviewUrl.value = ''
   proofFile.value = null
+  if (proofInputRef.value) {
+    proofInputRef.value.value = ''
+  }
+}
+
+function handleCheckoutQtyInput(item, event) {
+  const raw = event.target.value
+  if (raw === '') return
+  const parsed = Number.parseInt(raw, 10)
+  if (Number.isNaN(parsed) || parsed < 1) return
+  const maxQty = getMaxQtyForLine(item)
+  const clamped = Math.min(parsed, maxQty)
+  if (parsed > maxQty) {
+    event.target.value = String(clamped)
+  }
+  updateQuantity(item.id, clamped)
+}
+
+function handleCheckoutQtyBlur(item, event) {
+  const parsed = Number.parseInt(event.target.value, 10)
+  if (Number.isNaN(parsed) || parsed < 1) {
+    event.target.value = String(item.quantity)
+    return
+  }
+  const maxQty = getMaxQtyForLine(item)
+  const clamped = Math.min(parsed, maxQty)
+  updateQuantity(item.id, clamped)
+  event.target.value = String(clamped)
 }
 
 onMounted(() => {
@@ -107,6 +149,10 @@ onMounted(() => {
     startHold(10)
   }
   fetchGcashQr()
+})
+
+onUnmounted(() => {
+  revokeProofPreview()
 })
 
 async function handlePlaceOrder() {
@@ -210,8 +256,13 @@ async function handlePlaceOrder() {
       <!-- Active Checkout Flow -->
       <div v-else>
         <!-- 10-Minute Reservation Alert banner -->
-        <BaseAlert variant="warning" title="10-Minute Stock Reservation Active">
-          Your items are temporarily reserved for <strong class="tabular-nums">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
+        <BaseAlert
+          variant="warning"
+          title="10-Minute Stock Reservation Active"
+          role="region"
+          aria-live="off"
+        >
+          Your items are temporarily reserved for <strong class="tabular-nums" aria-live="off">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
         </BaseAlert>
 
         <BaseAlert
@@ -315,6 +366,7 @@ async function handlePlaceOrder() {
                   <label for="gcashProof" class="form-label">Upload GCash Receipt Proof *</label>
                   <input
                     id="gcashProof"
+                    ref="proofInputRef"
                     type="file"
                     accept="image/png,image/jpeg,image/webp,.jfif"
                     class="form-input"
@@ -357,15 +409,27 @@ async function handlePlaceOrder() {
                     <button
                       type="button"
                       class="qty-btn"
+                      :aria-label="`Decrease quantity of ${item.name}`"
                       @click="updateQuantity(item.id, item.quantity - 1)"
                     >
                       -
                     </button>
-                    <span class="qty-val tabular-nums">{{ item.quantity }}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      class="qty-input tabular-nums"
+                      :value="item.quantity"
+                      min="1"
+                      :max="getMaxQtyForLine(item)"
+                      :aria-label="`Quantity for ${item.name}`"
+                      @input="handleCheckoutQtyInput(item, $event)"
+                      @blur="handleCheckoutQtyBlur(item, $event)"
+                    />
                     <button
                       type="button"
                       class="qty-btn"
                       :disabled="isAtStockLimit(item)"
+                      :aria-label="`Increase quantity of ${item.name}`"
                       @click="updateQuantity(item.id, item.quantity + 1)"
                     >
                       +
@@ -375,7 +439,7 @@ async function handlePlaceOrder() {
                   <button
                     type="button"
                     class="remove-btn"
-                    aria-label="Remove item"
+                    :aria-label="`Remove ${item.name} from order`"
                     @click="removeItem(item.id)"
                   >
                     &times;
@@ -606,7 +670,10 @@ async function handlePlaceOrder() {
 }
 
 .gcash-fields {
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
   background-color: var(--color-bg-subtle);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-subtle);
@@ -621,8 +688,10 @@ async function handlePlaceOrder() {
 
 .summary-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   font-size: 14px;
   padding: 6px 0;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -661,10 +730,16 @@ async function handlePlaceOrder() {
 .qty-btn {
   background: transparent;
   border: none;
-  padding: 2px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   font-weight: bold;
-  font-size: 14px;
+  font-size: 16px;
+  color: var(--color-text-primary);
 }
 
 .qty-btn:disabled {
@@ -672,10 +747,29 @@ async function handlePlaceOrder() {
   cursor: not-allowed;
 }
 
-.qty-val {
-  padding: 0 4px;
+.qty-input {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-left: 1px solid var(--color-border-subtle);
+  border-right: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-surface);
+  text-align: center;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.qty-input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-primary-focus);
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .item-line-total {
@@ -688,9 +782,15 @@ async function handlePlaceOrder() {
   background: transparent;
   border: none;
   color: var(--status-danger-accent);
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
-  padding: 0 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
 }
 
 .summary-divider {
@@ -739,7 +839,7 @@ async function handlePlaceOrder() {
 }
 
 .qr-enlarge-btn:hover {
-  background: var(--color-primary-tint);
+  background: var(--color-primary-subtle);
 }
 
 .gcash-qr-frame {
@@ -821,6 +921,10 @@ async function handlePlaceOrder() {
 @media (max-width: 768px) {
   .checkout-grid {
     grid-template-columns: 1fr;
+  }
+
+  .gcash-fields {
+    margin-left: 0;
   }
 }
 </style>

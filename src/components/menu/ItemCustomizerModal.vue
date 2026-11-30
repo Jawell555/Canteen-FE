@@ -73,6 +73,25 @@ function decrement() {
   }
 }
 
+function handleQuantityInput(event) {
+  const raw = event.target.value
+  if (raw === '') return
+  const parsed = Number.parseInt(raw, 10)
+  if (Number.isNaN(parsed) || parsed < 1) return
+  const clamped = Math.min(parsed, maxQuantity.value)
+  if (parsed > maxQuantity.value) {
+    event.target.value = String(clamped)
+  }
+  quantity.value = clamped
+}
+
+function handleQuantityBlur(event) {
+  const parsed = Number.parseInt(event.target.value, 10)
+  const clamped = Number.isNaN(parsed) ? 1 : Math.min(Math.max(1, parsed), maxQuantity.value)
+  quantity.value = clamped
+  event.target.value = String(clamped)
+}
+
 function handleAddChip(chip) {
   const current = customNotes.value.trim()
   if (!current) {
@@ -153,7 +172,17 @@ function handleSubmit() {
           >
             −
           </button>
-          <span class="stepper-value tabular-nums">{{ quantity }}</span>
+          <input
+            type="number"
+            inputmode="numeric"
+            class="stepper-input tabular-nums"
+            :value="quantity"
+            :min="1"
+            :max="maxQuantity"
+            aria-label="Item quantity"
+            @input="handleQuantityInput"
+            @blur="handleQuantityBlur"
+          />
           <button
             type="button"
             class="stepper-btn touch-target-mobile"
@@ -331,12 +360,30 @@ function handleSubmit() {
   cursor: not-allowed;
 }
 
-.stepper-value {
-  min-width: 36px;
+.stepper-input {
+  width: 48px;
+  height: 44px;
+  border: none;
+  border-left: 1px solid var(--color-border-subtle);
+  border-right: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-surface);
   text-align: center;
   font-weight: 700;
   font-size: 16px;
   color: var(--color-text-primary);
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.stepper-input:focus {
+  background-color: var(--color-bg-surface);
+  box-shadow: inset 0 0 0 2px var(--color-primary-focus);
+}
+
+.stepper-input::-webkit-outer-spin-button,
+.stepper-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .form-section {

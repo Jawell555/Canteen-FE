@@ -285,7 +285,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
           v-if="showCustomerNav"
           type="button"
           class="cart-btn"
-          aria-label="Open shopping cart"
+          :aria-label="cartCount > 0 ? `Cart ${cartCount}, open shopping cart` : 'Cart, open shopping cart'"
           @click="$emit('toggle-cart')"
         >
           <span class="cart-icon" aria-hidden="true">🛒</span>
@@ -383,7 +383,6 @@ watch(isMobileDrawerOpen, (isOpen) => {
 
                 <!-- Profile and Settings: Logged-in Users Only -->
                 <template v-if="isAuthenticated">
-
                   <router-link
                     to="/profile"
                     class="drawer-nav-item"
@@ -403,7 +402,6 @@ watch(isMobileDrawerOpen, (isOpen) => {
                     <span class="nav-icon" aria-hidden="true">⚙️</span>
                     <span>Settings</span>
                   </router-link>
-
                 </template>
 
               </nav>
@@ -521,7 +519,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
 .account-trigger {
   cursor: pointer;
   font-family: inherit;
-  min-height: 38px;
+  min-height: 44px;
 }
 
 .dropdown-arrow {
@@ -753,6 +751,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
 .cart-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 8px 16px;
   border-radius: var(--radius-full);
@@ -764,7 +763,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
   transition: background-color 0.15s ease;
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .cart-btn:hover {
@@ -830,8 +830,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1023,7 +1023,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
   font-size: 14px;
   padding: 6px 14px;
   border-radius: var(--radius-full);
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   cursor: pointer;
   transition: all 0.15s ease;
 }

@@ -245,7 +245,7 @@ onUnmounted(() => {
     <!-- Order Lookup State (No Loaded Order) -->
     <div v-if="!activeOrderId || (!order && !isLoading)" class="status-card lookup-card">
       <span class="lookup-icon" aria-hidden="true">📋</span>
-      <h2 class="lookup-title">Track Your Order</h2>
+      <h1 class="lookup-title">Track Your Order</h1>
       <p class="lookup-sub">
         Enter the queue number or order ID from your receipt.
       </p>
@@ -275,6 +275,12 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- Loading Order State -->
+    <div v-else-if="isLoading && !order" class="status-card" style="padding: 48px 24px;">
+      <h1 style="font-size: 20px; font-weight: 800; margin: 0 0 8px; color: var(--color-text-primary);">Tracking Your Order…</h1>
+      <p style="font-size: 14px; color: var(--color-text-secondary);">Fetching live kitchen queue status.</p>
+    </div>
+
     <!-- Active Order Card -->
     <div v-else-if="order" class="status-card">
       <!-- Hold alert if order is pending payment -->
@@ -282,8 +288,10 @@ onUnmounted(() => {
         v-if="order.status === 'pending' && isHoldActive"
         variant="warning"
         title="Payment Hold Active"
+        role="region"
+        aria-live="off"
       >
-        Your meal reservation expires in <strong class="tabular-nums">{{ formattedHoldTime }}</strong>.
+        Your meal reservation expires in <strong class="tabular-nums" aria-live="off">{{ formattedHoldTime }}</strong>.
       </BaseAlert>
 
       <!-- Ready for pickup alert if ready -->

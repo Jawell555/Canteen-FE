@@ -345,14 +345,14 @@ function goToCheckout() {
 
 .checkout-btn {
   background-color: var(--color-primary-base);
-  color: var(--color-primary-contrast);
+  color: var(--color-text-inverse);
   padding: 12px 28px;
   border-radius: var(--radius-full);
   font-weight: 700;
   font-size: 15px;
   border: none;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-subtle);
   transition: transform 0.15s ease, background-color 0.15s ease;
   min-height: 44px;
 }
