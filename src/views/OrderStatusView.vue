@@ -1,24 +1,66 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import ReceiptView from '../components/orders/ReceiptView.vue'
 import { useCart } from '../composables/useCart'
+import { useAuth } from '../composables/useAuth'
 import { api } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
 const { formattedHoldTime, isHoldActive } = useCart()
+const { user } = useAuth()
 
 const activeOrderId = ref(route.params.id || localStorage.getItem('canteena_last_order') || '')
 const isLoading = ref(false)
+const lookupInput = ref('')
+const lookupError = ref('')
+const isLookingUp = ref(false)
 let pollTimer = null
 let isFetchingOrder = false
 
 // Order state (connected to GET /orders/:id)
 const order = ref(null)
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
+function mapOrderData(resData) {
+  const d = resData?.order || resData
+  if (!d) return null
+  return {
+    id: d.uuid || d.id,
+    queueNumber:
+      resData?.queue_number ||
+      d.formatted_queue_number ||
+      `#${String(d.daily_queue_number || 1).padStart(3, '0')}`,
+    status: d.status || 'pending',
+    customerName: d.customer_name || 'Customer',
+    createdAt: d.created_at
+      ? new Date(d.created_at).toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : new Date().toLocaleDateString(),
+    paymentMethod: d.payment_record?.method || d.payment?.method || 'gcash',
+    referenceNumber:
+      d.payment_record?.reference_number || d.payment?.reference_number || '',
+    items: (d.order_items || d.items || []).map((it) => ({
+      name: it.item_name || it.menu_item?.name || 'Item',
+      price: Number(it.unit_price || 0),
+      quantity: Number(it.quantity || 1),
+      custom_notes: it.custom_notes || '',
+    })),
+    total: Number(d.total_amount || 0),
+  }
+}
 
 async function fetchOrderDetails() {
   const currentId = activeOrderId.value
@@ -27,45 +69,100 @@ async function fetchOrderDetails() {
   isFetchingOrder = true
   try {
     const res = await api.get(`/orders/${currentId}`, { skipDedup: true })
-    const d = res.data?.order || res.data
-    if (d) {
-      order.value = {
-        id: d.uuid || d.id,
-        queueNumber:
-          res.data?.queue_number ||
-          d.formatted_queue_number ||
-          `#${String(d.daily_queue_number || 1).padStart(3, '0')}`,
-        status: d.status || 'pending',
-        customerName: d.customer_name || 'Customer',
-        createdAt: d.created_at
-          ? new Date(d.created_at).toLocaleString([], {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-          : new Date().toLocaleDateString(),
-        paymentMethod: d.payment_record?.method || d.payment?.method || 'gcash',
-        referenceNumber:
-          d.payment_record?.reference_number || d.payment?.reference_number || '',
-        items: (d.order_items || d.items || []).map((it) => ({
-          name: it.item_name || it.menu_item?.name || 'Item',
-          price: Number(it.unit_price || 0),
-          quantity: Number(it.quantity || 1),
-          custom_notes: it.custom_notes || '',
-        })),
-        total: Number(d.total_amount || 0),
-      }
+    const mapped = mapOrderData(res.data)
+    if (mapped) {
+      order.value = mapped
 
       if (['completed', 'cancelled'].includes(order.value.status)) {
         stopPolling()
       }
     }
   } catch (err) {
+    if (err?.status === 403 || err?.status === 404) {
+      stopPolling()
+      order.value = null
+      if (route.params.id) {
+        lookupError.value =
+          err.message || 'Order not found. Please check your Queue Number or Order ID.'
+      } else {
+        activeOrderId.value = ''
+        localStorage.removeItem('canteena_last_order')
+      }
+    }
     console.error('Error fetching order details:', err)
   } finally {
     isFetchingOrder = false
+  }
+}
+
+async function queryLookup(params) {
+  const qs = new URLSearchParams(params).toString()
+  return api.get(`/orders/lookup?${qs}`, { skipDedup: true })
+}
+
+async function handleLookupOrder() {
+  const raw = lookupInput.value.trim()
+  lookupError.value = ''
+
+  if (!raw) {
+    lookupError.value = 'Please enter your Queue Number or Order ID.'
+    return
+  }
+
+  isLookingUp.value = true
+  try {
+    let res
+    if (isUuid(raw)) {
+      res = await queryLookup({ order_id: raw })
+    } else if (/^#?\d+$/.test(raw)) {
+      try {
+        res = await queryLookup({ queue_number: raw })
+      } catch (err) {
+        if (err?.status === 404 && !raw.startsWith('#') && !raw.startsWith('0')) {
+          res = await queryLookup({ order_id: raw })
+        } else {
+          throw err
+        }
+      }
+    } else {
+      lookupError.value = 'Order not found. Please check your Queue Number or Order ID.'
+      return
+    }
+
+    const mapped = mapOrderData(res?.data)
+    if (!mapped) {
+      lookupError.value = 'Order not found. Please check your Queue Number or Order ID.'
+      return
+    }
+
+    order.value = mapped
+    activeOrderId.value = String(mapped.id)
+    localStorage.setItem('canteena_last_order', String(mapped.id))
+    lookupInput.value = ''
+
+    if (!['completed', 'cancelled'].includes(mapped.status)) {
+      startPolling()
+    } else {
+      stopPolling()
+    }
+  } catch (err) {
+    lookupError.value =
+      err?.status === 404 || !err?.message
+        ? 'Order not found. Please check your Queue Number or Order ID.'
+        : err.message
+  } finally {
+    isLookingUp.value = false
+  }
+}
+
+function resetLookup() {
+  stopPolling()
+  order.value = null
+  activeOrderId.value = ''
+  lookupError.value = ''
+  localStorage.removeItem('canteena_last_order')
+  if (route.params.id) {
+    router.replace('/orders')
   }
 }
 
@@ -91,6 +188,42 @@ function handleVisibilityChange() {
   }
 }
 
+watch(
+  () => user.value?.id,
+  async () => {
+    lookupError.value = ''
+    if (!activeOrderId.value) {
+      order.value = null
+      return
+    }
+    isLoading.value = true
+    await fetchOrderDetails()
+    isLoading.value = false
+    if (order.value && !['completed', 'cancelled'].includes(order.value.status)) {
+      startPolling()
+    }
+  },
+)
+
+watch(
+  () => route.params.id,
+  async (newId) => {
+    lookupError.value = ''
+    activeOrderId.value = newId || localStorage.getItem('canteena_last_order') || ''
+    if (!activeOrderId.value) {
+      stopPolling()
+      order.value = null
+      return
+    }
+    isLoading.value = true
+    await fetchOrderDetails()
+    isLoading.value = false
+    if (order.value && !['completed', 'cancelled'].includes(order.value.status)) {
+      startPolling()
+    }
+  },
+)
+
 onMounted(async () => {
   isLoading.value = true
   await fetchOrderDetails()
@@ -109,16 +242,37 @@ onUnmounted(() => {
 
 <template>
   <div class="status-view">
-    <!-- Empty Tracking State -->
-    <div v-if="!activeOrderId || (!order && !isLoading)" class="status-card text-center empty-state" style="text-align: center; padding: 48px 24px;">
-      <span class="empty-icon" style="font-size: 44px; display: block; margin-bottom: 12px;" aria-hidden="true">📋</span>
-      <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 8px; color: var(--color-text-primary);">No Active Order to Track</h2>
-      <p style="font-size: 14px; color: var(--color-text-secondary); max-width: 420px; margin: 0 auto 24px; line-height: 1.5;">
-        You don't have an active meal order in progress. Browse today's canteen specials to place an order and track its real-time kitchen preparation!
+    <!-- Order Lookup State (No Loaded Order) -->
+    <div v-if="!activeOrderId || (!order && !isLoading)" class="status-card lookup-card">
+      <span class="lookup-icon" aria-hidden="true">📋</span>
+      <h2 class="lookup-title">Track Your Order</h2>
+      <p class="lookup-sub">
+        Enter the queue number or order ID from your receipt.
       </p>
-      <BaseButton variant="primary" size="md" @click="router.push('/')">
-        Browse Today's Menu
-      </BaseButton>
+
+      <BaseAlert v-if="lookupError" variant="danger" class="lookup-alert">
+        {{ lookupError }}
+      </BaseAlert>
+
+      <form class="lookup-form" @submit.prevent="handleLookupOrder">
+        <input
+          v-model="lookupInput"
+          type="text"
+          class="lookup-input"
+          placeholder="Queue Number or Order ID"
+          aria-label="Queue Number or Order ID"
+          @input="lookupError = ''"
+        />
+        <BaseButton type="submit" variant="primary" size="md" :loading="isLookingUp">
+          Track Order
+        </BaseButton>
+      </form>
+
+      <div class="lookup-secondary-action">
+        <BaseButton variant="ghost" size="sm" @click="router.push('/')">
+          Browse Today's Menu
+        </BaseButton>
+      </div>
     </div>
 
     <!-- Active Order Card -->
@@ -212,6 +366,9 @@ onUnmounted(() => {
       <div class="back-action-bar">
         <BaseButton variant="ghost" size="md" @click="router.push('/')">
           ← Back to Menu
+        </BaseButton>
+        <BaseButton variant="outline" size="md" @click="resetLookup">
+          Track Another Order
         </BaseButton>
       </div>
     </div>
@@ -310,5 +467,68 @@ onUnmounted(() => {
   margin-top: var(--space-6);
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.lookup-card {
+  padding: 40px 24px;
+}
+
+.lookup-icon {
+  font-size: 44px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.lookup-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 8px;
+  color: var(--color-text-primary);
+}
+
+.lookup-sub {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  max-width: 400px;
+  margin: 0 auto 20px;
+  line-height: 1.5;
+}
+
+.lookup-alert {
+  max-width: 420px;
+  margin: 0 auto 16px;
+  text-align: left;
+}
+
+.lookup-form {
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lookup-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.lookup-input:focus {
+  border-color: var(--color-primary-base);
+  background-color: var(--color-bg-surface);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
+}
+
+.lookup-secondary-action {
+  margin-top: var(--space-4);
 }
 </style>

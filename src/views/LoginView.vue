@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '../components/common/BaseButton.vue'
 import BaseAlert from '../components/common/BaseAlert.vue'
+import PasswordInput from '../components/common/PasswordInput.vue'
 import { useAuth } from '../composables/useAuth'
 
 const props = defineProps({
@@ -139,11 +140,9 @@ async function handleLogin() {
 
         <div class="form-group">
           <label for="loginPassword" class="form-label">Password</label>
-          <input
+          <PasswordInput
             id="loginPassword"
             v-model="password"
-            type="password"
-            class="form-input"
             placeholder="••••••••"
             required
             @input="errorMessage = ''"

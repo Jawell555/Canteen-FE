@@ -14,6 +14,8 @@ const canFavorite = computed(() => isAuthenticated.value && isCustomer.value)
 const favoriteIds = ref(new Set())
 
 const activeCategory = ref('all')
+const searchQuery = ref('')
+const availabilityFilter = ref('all')
 const selectedItemForModal = ref(null)
 const isCustomizerOpen = ref(false)
 const isLoading = ref(true)
@@ -165,8 +167,23 @@ onMounted(() => {
 })
 
 const filteredItems = computed(() => {
-  if (activeCategory.value === 'all') return menuItems.value
-  return menuItems.value.filter((item) => item.category === activeCategory.value)
+  const q = searchQuery.value.trim().toLowerCase()
+  return menuItems.value.filter((item) => {
+    if (activeCategory.value !== 'all' && item.category !== activeCategory.value) {
+      return false
+    }
+    if (availabilityFilter.value === 'available' && item.isSoldOut) {
+      return false
+    }
+    if (availabilityFilter.value === 'sold_out' && !item.isSoldOut) {
+      return false
+    }
+    if (q) {
+      const hay = `${item.name || ''} ${item.desc || ''}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
 })
 
 function handleOpenCustomizer(item) {
@@ -205,9 +222,13 @@ function goToCheckout() {
         :categories="categories"
         :items="filteredItems"
         :active-category="activeCategory"
+        :search-query="searchQuery"
+        :availability-filter="availabilityFilter"
         :loading="isLoading"
         :is-logged-in="canFavorite"
         @select-category="activeCategory = $event"
+        @update:search-query="searchQuery = $event"
+        @update:availability-filter="availabilityFilter = $event"
         @customize-item="handleOpenCustomizer"
         @toggle-favorite="handleToggleFavorite"
       />

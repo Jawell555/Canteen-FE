@@ -62,14 +62,6 @@ function handleConfirmReject() {
         </div>
       </div>
 
-      <!-- GCash Reference Number Box -->
-      <div class="ref-box">
-        <span class="ref-label">Submitted GCash Reference No.</span>
-        <span class="ref-number tabular-nums">
-          {{ order.payment?.reference_number || 'No Reference Provided' }}
-        </span>
-      </div>
-
       <!-- Proof Screenshot Display -->
       <div class="screenshot-container">
         <span class="screenshot-label">Uploaded Screenshot Proof:</span>

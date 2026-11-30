@@ -403,3 +403,5 @@ dist/
 dist-ssr/
 *.local
 .eslintcache
+
+env.staging
