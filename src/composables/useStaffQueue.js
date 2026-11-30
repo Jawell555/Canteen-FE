@@ -1,8 +1,45 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../services/api'
 
+const CASH_TRANSPARENCY_KEY = 'canteena_staff_cash_records'
+
+function loadCashRecords() {
+  try {
+    return JSON.parse(localStorage.getItem(CASH_TRANSPARENCY_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+function saveCashRecords(records) {
+  try {
+    localStorage.setItem(CASH_TRANSPARENCY_KEY, JSON.stringify(records))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 // Initial realistic orders matching staff.contract.md
 const mockInitialOrders = [
+  {
+    order_uuid: 'd12e345f-6789-4abc-90de-1234567890ab',
+    queue_number: '#044',
+    customer_name: 'Carlo Mendoza',
+    status: 'pending',
+    created_at: new Date(Date.now() - 2 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    hold_seconds_remaining: 480,
+    total_amount: 110.0,
+    payment: {
+      method: 'counter_cash',
+      status: 'unverified',
+      reference_number: null,
+      proof_image_url: null,
+    },
+    items: [
+      { name: 'Chicken Adobo with Rice', quantity: 1, custom_notes: '' },
+      { name: 'Iced Calamansi Juice', quantity: 1, custom_notes: 'Less ice' },
+    ],
+  },
   {
     order_uuid: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     queue_number: '#043',
@@ -82,7 +119,24 @@ const mockMenuItems = [
 ]
 
 export function useStaffQueue() {
-  const orders = ref([...mockInitialOrders])
+  const cashRecords = ref(loadCashRecords())
+
+  function attachCashTransparency(orderList) {
+    return orderList.map((order) => {
+      const saved = cashRecords.value[order.order_uuid]
+      if (!saved || !order.payment) return order
+      return {
+        ...order,
+        payment: {
+          ...order.payment,
+          cash_received: order.payment.cash_received ?? saved.cash_received,
+          change_amount: order.payment.change_amount ?? saved.change_amount,
+        },
+      }
+    })
+  }
+
+  const orders = ref(attachCashTransparency([...mockInitialOrders]))
   const menuItems = ref([...mockMenuItems])
   const isLoading = ref(false)
   const isPolling = ref(true)
@@ -126,7 +180,7 @@ export function useStaffQueue() {
     try {
       const response = await api.get('/staff/orders')
       if (response.data?.orders) {
-        orders.value = response.data.orders
+        orders.value = attachCashTransparency(response.data.orders)
       }
     } catch {
       // Gracefully continue with local state if backend is offline
@@ -152,18 +206,34 @@ export function useStaffQueue() {
   /**
    * Confirm GCash or Cash at counter payment and start cooking
    */
-  async function confirmPayment(orderUuid) {
+  async function confirmPayment(orderUuid, cashDetails = null) {
     const order = orders.value.find((o) => o.order_uuid === orderUuid)
     if (!order) return
 
     order.payment.status = 'verified'
     order.status = 'preparing'
 
+    const payload = {
+      action: 'verify',
+      payment_method: order.payment.method,
+    }
+
+    if (cashDetails && cashDetails.cash_received !== undefined) {
+      const cashReceived = Number(cashDetails.cash_received)
+      const changeAmount = Number(cashDetails.change_amount ?? 0)
+      order.payment.cash_received = cashReceived
+      order.payment.change_amount = changeAmount
+      cashRecords.value[orderUuid] = {
+        cash_received: cashReceived,
+        change_amount: changeAmount,
+      }
+      saveCashRecords(cashRecords.value)
+      payload.cash_received = cashReceived
+      payload.change_amount = changeAmount
+    }
+
     try {
-      await api.post(`/staff/orders/${orderUuid}/verify-payment`, {
-        action: 'verify',
-        payment_method: order.payment.method,
-      })
+      await api.post(`/staff/orders/${orderUuid}/verify-payment`, payload)
     } catch {
       // Optimistic local update
     }

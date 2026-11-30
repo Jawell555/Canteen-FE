@@ -135,6 +135,13 @@ watch(isMobileDrawerOpen, (isOpen) => {
         >
           Track Order
         </router-link>
+        <router-link
+          to="/profile"
+          class="nav-link"
+          :class="{ active: currentRouteName === 'profile' }"
+        >
+          Profile
+        </router-link>
         
         <router-link
           v-if="user?.role === 'staff'"
@@ -322,19 +329,19 @@ watch(isMobileDrawerOpen, (isOpen) => {
                   <span>Track Live Order</span>
                 </router-link>
 
-                <!-- Profile and Settings: Logged-in Users Only -->
+                <!-- Profile: Available to Everyone -->
+                <router-link
+                  to="/profile"
+                  class="drawer-nav-item"
+                  :class="{ active: currentRouteName === 'profile' }"
+                  @click="closeMobileDrawer"
+                >
+                  <span class="nav-icon" aria-hidden="true">👤</span>
+                  <span>Profile & History</span>
+                </router-link>
+
+                <!-- Settings: Logged-in Users Only -->
                 <template v-if="isAuthenticated">
-
-                  <router-link
-                    to="/profile"
-                    class="drawer-nav-item"
-                    :class="{ active: currentRouteName === 'profile' }"
-                    @click="closeMobileDrawer"
-                  >
-                    <span class="nav-icon" aria-hidden="true">👤</span>
-                    <span>My Profile & History</span>
-                  </router-link>
-
                   <router-link
                     to="/settings"
                     class="drawer-nav-item"

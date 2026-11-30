@@ -78,6 +78,26 @@ function clearProofImage() {
   }
 }
 
+function handleCheckoutQtyInput(item, event) {
+  const raw = event.target.value
+  if (raw === '') return
+  const parsed = Number.parseInt(raw, 10)
+  if (Number.isNaN(parsed) || parsed < 1) return
+  const clamped = Math.min(parsed, 999)
+  updateQuantity(item.id, clamped)
+}
+
+function handleCheckoutQtyBlur(item, event) {
+  const parsed = Number.parseInt(event.target.value, 10)
+  if (Number.isNaN(parsed) || parsed < 1) {
+    event.target.value = String(item.quantity)
+    return
+  }
+  const clamped = Math.min(parsed, 999)
+  updateQuantity(item.id, clamped)
+  event.target.value = String(clamped)
+}
+
 onMounted(() => {
   if (user.value) {
     if (!customerName.value && user.value.name) customerName.value = user.value.name
@@ -405,7 +425,17 @@ async function handlePlaceOrder() {
                     >
                       -
                     </button>
-                    <span class="qty-val tabular-nums">{{ item.quantity }}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      class="qty-input tabular-nums"
+                      :value="item.quantity"
+                      min="1"
+                      max="999"
+                      :aria-label="`Quantity for ${item.name}`"
+                      @input="handleCheckoutQtyInput(item, $event)"
+                      @blur="handleCheckoutQtyBlur(item, $event)"
+                    />
                     <button
                       type="button"
                       class="qty-btn"
@@ -815,12 +845,29 @@ async function handlePlaceOrder() {
   color: var(--color-text-primary);
 }
 
-.qty-val {
-  padding: 0 4px;
-  min-width: 20px;
+.qty-input {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-left: 1px solid var(--color-border-subtle);
+  border-right: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-surface);
   text-align: center;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.qty-input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-primary-focus);
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .item-line-total {
