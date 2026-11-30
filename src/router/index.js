@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 
 const routes = [
   {
@@ -23,7 +24,7 @@ const routes = [
     path: '/profile',
     name: 'profile',
     component: () => import('../views/CustomerProfileView.vue'),
-    meta: { title: 'My Profile & History — Canteena' },
+    meta: { title: 'My Profile & History — Canteena', requiresAuth: true },
   },
   {
   path: '/settings',
@@ -58,6 +59,13 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (to.name === 'profile') {
+    const { isAuthenticated } = useAuth()
+    if (!isAuthenticated.value) {
+      return { path: '/' }
+    }
+  }
+
   if (to.meta.title) {
     document.title = to.meta.title
   }

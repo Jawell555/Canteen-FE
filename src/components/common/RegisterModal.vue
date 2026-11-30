@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from './BaseButton.vue'
 import BaseAlert from './BaseAlert.vue'
+import PasswordInput from './PasswordInput.vue'
 import { useAuth } from '../../composables/useAuth'
 
 const props = defineProps({
@@ -18,7 +19,7 @@ const router = useRouter()
 const { register, isLoading } = useAuth()
 
 const name = ref('')
-const contact = ref('')
+const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const errorMessage = ref('')
@@ -75,15 +76,20 @@ async function handleRegister() {
   successMessage.value = ''
 
   const trimmedName = name.value.trim()
-  const trimmedContact = contact.value.trim()
+  const normalizedEmail = email.value.trim().toLowerCase()
 
   if (!trimmedName) {
     errorMessage.value = 'Please enter your full name.'
     return
   }
 
-  if (!trimmedContact) {
-    errorMessage.value = 'Please enter your phone number or email address.'
+  if (!normalizedEmail) {
+    errorMessage.value = 'Please enter your email address.'
+    return
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    errorMessage.value = 'Please enter a valid email address.'
     return
   }
 
@@ -97,11 +103,9 @@ async function handleRegister() {
     return
   }
 
-  const isEmail = trimmedContact.includes('@')
   const registrationPayload = {
     name: trimmedName,
-    email: isEmail ? trimmedContact : `${trimmedContact.replace(/\D/g, '')}@canteen.local`,
-    phone_number: !isEmail ? trimmedContact : null,
+    email: normalizedEmail,
     password: password.value,
     password_confirmation: confirmPassword.value,
   }
@@ -111,7 +115,7 @@ async function handleRegister() {
     successMessage.value = data?.message || 'Registration successful! Welcome to Canteena.'
 
     name.value = ''
-    contact.value = ''
+    email.value = ''
     password.value = ''
     confirmPassword.value = ''
 
@@ -191,24 +195,23 @@ async function handleRegister() {
             </div>
 
             <div class="form-group">
-              <label for="registerContact" class="form-label">Phone Number / Email</label>
+              <label for="registerEmail" class="form-label">Email Address</label>
               <input
-                id="registerContact"
-                v-model="contact"
-                type="text"
+                id="registerEmail"
+                v-model="email"
+                type="email"
+                autocomplete="email"
                 class="form-input"
-                placeholder="e.g., maria@example.com or 09170000003"
+                placeholder="e.g., maria@example.com"
                 required
               />
             </div>
 
             <div class="form-group">
               <label for="registerPassword" class="form-label">Password</label>
-              <input
+              <PasswordInput
                 id="registerPassword"
                 v-model="password"
-                type="password"
-                class="form-input"
                 placeholder="••••••••"
                 required
                 minlength="6"
@@ -217,11 +220,9 @@ async function handleRegister() {
 
             <div class="form-group">
               <label for="registerConfirmPassword" class="form-label">Confirm Password</label>
-              <input
+              <PasswordInput
                 id="registerConfirmPassword"
                 v-model="confirmPassword"
-                type="password"
-                class="form-input"
                 placeholder="••••••••"
                 required
                 minlength="6"

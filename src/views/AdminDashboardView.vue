@@ -5,6 +5,7 @@ import { api } from '../services/api'
 import { useAuth } from '../composables/useAuth'
 import AdminSalesReport from '../components/admin/AdminSalesReport.vue'
 import AdminMenuManager from '../components/admin/AdminMenuManager.vue'
+import AdminReviews from '../components/admin/AdminReviews.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseModal from '../components/common/BaseModal.vue'
@@ -13,7 +14,9 @@ const route = useRoute()
 const { isAdmin, isAuthenticated } = useAuth()
 
 const activeTab = computed(() =>
-  ['menu', 'reports', 'staff', 'audit'].includes(route.query.tab) ? route.query.tab : 'reports',
+  ['menu', 'reports', 'staff', 'audit', 'reviews'].includes(route.query.tab)
+    ? route.query.tab
+    : 'reports',
 )
 
 const staffList = ref([])
@@ -42,7 +45,9 @@ async function fetchStaffAndLogs() {
     api
       .get('/admin/staff')
       .then((staffRes) => {
-        staffList.value = Array.isArray(staffRes.data?.staff) ? staffRes.data.staff : []
+        staffList.value = Array.isArray(staffRes.data?.staff)
+          ? staffRes.data.staff.filter((member) => member?.role === 'staff')
+          : []
       })
       .catch(() => {
         staffList.value = []
@@ -141,7 +146,6 @@ async function toggleStaffStatus(staff) {
     <header v-if="activeTab !== 'menu'" class="admin-header">
       <div>
         <h1 class="admin-title">Admin Management Portal</h1>
-        <p class="admin-sub">Business performance, inventory control, and staff administration</p>
       </div>
     </header>
 
@@ -265,6 +269,11 @@ async function toggleStaffStatus(staff) {
       </div>
     </section>
 
+    <!-- Tab 5: Customer Reviews -->
+    <section v-else-if="activeTab === 'reviews'">
+      <AdminReviews />
+    </section>
+
     <!-- Add Staff Modal -->
     <BaseModal
       :is-open="isStaffModalOpen"
@@ -338,22 +347,17 @@ async function toggleStaffStatus(staff) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
   gap: var(--space-4);
   border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
 }
 
 .admin-title {
   font-size: 26px;
   font-weight: 800;
   color: var(--color-text-primary);
-}
-
-.admin-sub {
-  font-size: 13px;
-  color: var(--color-text-secondary);
 }
 
 .section-top-bar {

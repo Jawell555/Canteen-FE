@@ -179,21 +179,29 @@ async function handlePlaceOrder() {
                 ✓ Auto-filled from account
               </span>
             </div>
+
+            <div v-if="!isAuthenticated || !user" class="guest-checkout-note">
+              <strong class="guest-note-title">Guest Checkout</strong>
+              <p class="guest-note-text">
+                Please enter your name so we can identify your order. Providing a contact number is optional.
+              </p>
+            </div>
+
             <div class="form-group">
-              <label for="customerName" class="form-label">Full Name / Order Tag *</label>
+              <label for="customerName" class="form-label">Full Name *</label>
               <input
                 id="customerName"
                 v-model="customerName"
                 type="text"
                 autocomplete="name"
                 class="form-input"
-                placeholder="e.g., Juan Dela Cruz"
+                placeholder="Enter your full name"
                 required
               />
             </div>
 
             <div class="form-group mt-4">
-              <label for="customerPhone" class="form-label">Mobile Number (Optional)</label>
+              <label for="customerPhone" class="form-label">Contact Number (Optional)</label>
               <input
                 id="customerPhone"
                 v-model="customerPhone"
@@ -201,7 +209,7 @@ async function handlePlaceOrder() {
                 autocomplete="tel"
                 inputmode="tel"
                 class="form-input"
-                placeholder="e.g., 09171234567"
+                placeholder="Enter your contact number (optional)"
               />
             </div>
 
@@ -391,6 +399,29 @@ async function handlePlaceOrder() {
   border: 1px solid rgba(21, 128, 61, 0.2);
   padding: 2px 10px;
   border-radius: var(--radius-full);
+}
+
+.guest-checkout-note {
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: var(--space-4);
+}
+
+.guest-note-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.guest-note-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  margin: 0;
 }
 
 .section-title {

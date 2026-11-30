@@ -18,13 +18,21 @@ const route = useRoute()
 const router = useRouter()
 const currentRouteName = computed(() => route.name)
 const currentTab = computed(() => route.query.tab)
-const { user, isAuthenticated, isAdmin, logout } = useAuth()
+const {
+  user,
+  isAuthenticated,
+  isAdmin,
+  isLoginModalOpen,
+  isRegisterModalOpen,
+  openLoginModal: openAuthLoginModal,
+  closeLoginModal,
+  closeRegisterModal,
+  logout,
+} = useAuth()
 const showCustomerNav = computed(() => user.value?.role !== 'staff' && !isAdmin.value)
 
 
 const isMobileDrawerOpen = ref(false)
-const isLoginModalOpen = ref(false)
-const isRegisterModalOpen = ref(false)
 const isAccountMenuOpen = ref(false)
 
 function toggleAccountMenu() {
@@ -46,16 +54,7 @@ function closeMobileDrawer() {
 
 function openLoginModal() {
   closeMobileDrawer()
-  isRegisterModalOpen.value = false
-  isLoginModalOpen.value = true
-}
-
-function closeLoginModal() {
-  isLoginModalOpen.value = false
-}
-
-function closeRegisterModal() {
-  isRegisterModalOpen.value = false
+  openAuthLoginModal()
 }
 
 function switchToRegister() {
@@ -192,6 +191,13 @@ watch(isMobileDrawerOpen, (isOpen) => {
             :class="{ active: currentRouteName === 'admin' && currentTab === 'audit' }"
           >
             Audit Trail
+          </router-link>
+          <router-link
+            :to="{ path: '/admin', query: { tab: 'reviews' } }"
+            class="nav-link"
+            :class="{ active: currentRouteName === 'admin' && currentTab === 'reviews' }"
+          >
+            Customer Reviews
           </router-link>
         </template>
       </nav>
@@ -458,6 +464,15 @@ watch(isMobileDrawerOpen, (isOpen) => {
                     >
                       <span class="nav-icon" aria-hidden="true">📜</span>
                       <span>Audit Trail</span>
+                    </router-link>
+                    <router-link
+                      :to="{ path: '/admin', query: { tab: 'reviews' } }"
+                      class="drawer-nav-item staff-item"
+                      :class="{ active: currentRouteName === 'admin' && currentTab === 'reviews' }"
+                      @click="closeMobileDrawer"
+                    >
+                      <span class="nav-icon" aria-hidden="true">⭐</span>
+                      <span>Customer Reviews</span>
                     </router-link>
                   </template>
                 </nav>
