@@ -63,6 +63,24 @@ export function useAuth() {
   }
 
   /**
+   * Send a 6-digit email OTP before completing customer registration
+   */
+  async function sendRegistrationOtp(registrationData) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/register/send-otp', registrationData)
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to send verification code'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
    * Register a new customer account
    */
   async function register(registrationData) {
@@ -137,6 +155,7 @@ export function useAuth() {
     isStaff,
     isAdmin,
     login,
+    sendRegistrationOtp,
     register,
     logout,
     fetchUser,
