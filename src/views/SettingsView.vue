@@ -1,9 +1,13 @@
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
+import { api } from '../services/api'
 
-const { user } = useAuth()
+const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const { user, isAuthenticated, updateUser } = useAuth()
 
 const roleLabel = computed(() => {
   if (user.value?.role === 'admin') return 'Administrator'
@@ -13,10 +17,27 @@ const roleLabel = computed(() => {
 })
 
 const username = ref(user.value?.name || '')
-const profilePhoto = ref(null)
+const previewPhotoUrl = ref(null)
 const photoInput = ref(null)
 const isEditingProfile = ref(false)
+const isUploadingPhoto = ref(false)
+const isRemovingPhoto = ref(false)
+const isSavingProfile = ref(false)
 const profileMessage = ref('')
+const profileMessageType = ref('info')
+
+const profilePhoto = computed(() => previewPhotoUrl.value || user.value?.profile_photo_url || null)
+
+function clearPreviewUrl() {
+  if (previewPhotoUrl.value) {
+    URL.revokeObjectURL(previewPhotoUrl.value)
+    previewPhotoUrl.value = null
+  }
+}
+
+onUnmounted(() => {
+  clearPreviewUrl()
+})
 
 watch(
   user,
@@ -44,39 +65,131 @@ const passwordMessage = ref('')
 const passwordSuccess = ref(false)
 
 function selectPhoto() {
+  if (isUploadingPhoto.value || isRemovingPhoto.value) return
   photoInput.value?.click()
 }
 
-function handlePhotoUpload(event) {
-  const file = event.target.files[0]
+function formatUploadError(err, fallback) {
+  if (err?.errors?.photo?.[0]) {
+    return err.errors.photo[0]
+  }
+  if (err?.status === 413) {
+    return 'The selected image exceeds the 5MB server upload limit.'
+  }
+  if (err?.status === 0) {
+    return 'Unable to reach the server. Please check your connection and try again.'
+  }
+  return err?.message || fallback
+}
+
+async function handlePhotoUpload(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
 
   if (!file) return
 
-  if (!file.type.startsWith('image/')) {
-    profileMessage.value = 'Please select a valid image.'
+  if (!isAuthenticated.value) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please sign in to upload a profile photo.'
     return
   }
 
-  if (file.size > 5 * 1024 * 1024) {
+  if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please select a valid JPEG, PNG, or WebP image.'
+    return
+  }
+
+  if (file.size > MAX_PHOTO_SIZE_BYTES) {
+    profileMessageType.value = 'error'
     profileMessage.value = 'Image must not exceed 5MB.'
     return
   }
 
-  profilePhoto.value = URL.createObjectURL(file)
+  clearPreviewUrl()
+  previewPhotoUrl.value = URL.createObjectURL(file)
   profileMessage.value = ''
+  isUploadingPhoto.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append('photo', file)
+
+    const response = await api.post('/profile/photo', formData)
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+
+    clearPreviewUrl()
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile photo updated successfully.'
+  } catch (err) {
+    clearPreviewUrl()
+    profileMessageType.value = 'error'
+    profileMessage.value = formatUploadError(err, 'Failed to upload profile photo. Please try again.')
+  } finally {
+    isUploadingPhoto.value = false
+  }
 }
 
-function saveProfile() {
-  if (!username.value.trim()) {
+async function handleRemovePhoto() {
+  if (!user.value?.profile_photo_url || isUploadingPhoto.value || isRemovingPhoto.value) return
+
+  profileMessage.value = ''
+  isRemovingPhoto.value = true
+
+  try {
+    const response = await api.delete('/profile/photo')
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+    clearPreviewUrl()
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile photo removed.'
+  } catch (err) {
+    profileMessageType.value = 'error'
+    profileMessage.value = formatUploadError(err, 'Failed to remove profile photo. Please try again.')
+  } finally {
+    isRemovingPhoto.value = false
+  }
+}
+
+async function saveProfile() {
+  const trimmedName = username.value.trim()
+  if (!trimmedName) {
+    profileMessageType.value = 'error'
     profileMessage.value = 'Username cannot be empty.'
     return
   }
 
-  profileMessage.value = 'Profile changes are ready. Backend connection is still needed.'
-  isEditingProfile.value = false
+  if (!isAuthenticated.value) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please sign in to update your profile.'
+    return
+  }
+
+  profileMessage.value = ''
+  isSavingProfile.value = true
+
+  try {
+    const response = await api.patch('/profile', { name: trimmedName })
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+    isEditingProfile.value = false
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile updated successfully.'
+  } catch (err) {
+    profileMessageType.value = 'error'
+    profileMessage.value =
+      err?.errors?.name?.[0] || err?.message || 'Failed to update profile. Please try again.'
+  } finally {
+    isSavingProfile.value = false
+  }
 }
 
 function cancelProfileEdit() {
+  username.value = user.value?.name || ''
   isEditingProfile.value = false
   profileMessage.value = ''
 }
@@ -146,16 +259,34 @@ function changePassword() {
               <span v-else>{{ username ? username.charAt(0).toUpperCase() : '👤' }}</span>
             </div>
 
-            <button type="button" class="secondary-button photo-upload-btn" @click="selectPhoto">
-              {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
-            </button>
+            <div class="photo-actions">
+              <button
+                type="button"
+                class="secondary-button photo-upload-btn"
+                :disabled="isUploadingPhoto || isRemovingPhoto"
+                @click="selectPhoto"
+              >
+                <template v-if="isUploadingPhoto">Uploading...</template>
+                <template v-else>{{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}</template>
+              </button>
 
-            <span class="photo-hint">JPG, PNG, or GIF • Max 5MB</span>
+              <button
+                v-if="user?.profile_photo_url && !isUploadingPhoto"
+                type="button"
+                class="photo-remove-btn"
+                :disabled="isRemovingPhoto"
+                @click="handleRemovePhoto"
+              >
+                {{ isRemovingPhoto ? 'Removing...' : 'Remove Photo' }}
+              </button>
+            </div>
+
+            <span class="photo-hint">JPG, PNG, or WebP • Max 5MB</span>
 
             <input
               ref="photoInput"
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               hidden
               @change="handlePhotoUpload"
             />
@@ -200,12 +331,18 @@ function changePassword() {
                   </template>
 
                   <template v-else>
-                    <button type="button" class="primary-button" @click="saveProfile">
-                      Save Changes
+                    <button
+                      type="button"
+                      class="primary-button"
+                      :disabled="isSavingProfile"
+                      @click="saveProfile"
+                    >
+                      {{ isSavingProfile ? 'Saving...' : 'Save Changes' }}
                     </button>
                     <button
                       type="button"
                       class="secondary-button"
+                      :disabled="isSavingProfile"
                       @click="cancelProfileEdit"
                     >
                       Cancel
@@ -215,7 +352,14 @@ function changePassword() {
               </div>
             </div>
 
-            <p v-if="profileMessage" class="info-message">
+            <p
+              v-if="profileMessage"
+              :class="{
+                'success-message': profileMessageType === 'success',
+                'error-message': profileMessageType === 'error',
+                'info-message': profileMessageType === 'info',
+              }"
+            >
               {{ profileMessage }}
             </p>
           </div>
@@ -525,10 +669,38 @@ function changePassword() {
   object-fit: cover;
 }
 
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
 .photo-upload-btn {
   padding: 8px 14px;
   font-size: 13px;
   min-height: 36px;
+}
+
+.photo-upload-btn:disabled,
+.photo-remove-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.photo-remove-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-danger-text);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.photo-remove-btn:hover:not(:disabled) {
+  background-color: var(--status-danger-bg);
 }
 
 .photo-hint {

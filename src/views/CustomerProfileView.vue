@@ -404,7 +404,13 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
     <!-- Profile Card Header -->
 <header class="profile-header-card">
   <div class="avatar-circle" aria-hidden="true">
-    👤
+    <img
+      v-if="user?.profile_photo_url"
+      :src="user.profile_photo_url"
+      :alt="`${user?.name || 'User'} profile photo`"
+      class="avatar-photo"
+    />
+    <template v-else>👤</template>
   </div>
 
   <div class="profile-info">
@@ -694,7 +700,15 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
               ❤️
             </button>
             <div class="fav-top-row">
-              <span class="fav-emoji" aria-hidden="true">{{ fav.emoji }}</span>
+              <div class="fav-media">
+                <img
+                  v-if="/^(https?:\/\/|\/|data:image\/)/i.test(fav.image_url || '')"
+                  :src="fav.image_url"
+                  :alt="fav.name"
+                  class="fav-photo"
+                />
+                <span v-else class="fav-emoji" aria-hidden="true">{{ fav.emoji || '🍽️' }}</span>
+              </div>
               <BaseBadge
                 v-if="getLiveItemStock(fav).isSoldOut"
                 variant="danger"
@@ -909,6 +923,15 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   align-items: center;
   justify-content: center;
   font-size: 28px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .profile-info {
@@ -1210,8 +1233,28 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   line-height: 1.5;
 }
 
+.fav-media {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.fav-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .fav-emoji {
-  font-size: 36px;
+  font-size: 32px;
+  line-height: 1;
 }
 
 .fav-name {

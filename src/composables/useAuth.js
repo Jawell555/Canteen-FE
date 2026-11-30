@@ -124,6 +124,16 @@ export function useAuth() {
     }
   }
 
+  function updateUser(userData) {
+    user.value = userData
+
+    if (userData) {
+      localStorage.setItem('canteena_user', JSON.stringify(userData))
+    } else {
+      localStorage.removeItem('canteena_user')
+    }
+  }
+
   /**
    * Fetch current authenticated user details from /auth/me
    */
@@ -133,8 +143,7 @@ export function useAuth() {
     isLoading.value = true
     try {
       const response = await api.get('/auth/me')
-      user.value = response.data.user || response.data
-      localStorage.setItem('canteena_user', JSON.stringify(user.value))
+      updateUser(response.data.user || response.data)
       return user.value
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -166,6 +175,7 @@ export function useAuth() {
     register,
     logout,
     fetchUser,
+    updateUser,
     setSession,
   }
 }

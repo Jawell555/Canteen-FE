@@ -329,7 +329,15 @@ watch(isMobileDrawerOpen, (isOpen) => {
             <div class="drawer-content">
               <!-- Mobile Auth Status Banner -->
               <div v-if="isAuthenticated" class="drawer-user-info">
-                <span class="drawer-avatar">👤</span>
+                <span class="drawer-avatar">
+                  <img
+                    v-if="user?.profile_photo_url"
+                    :src="user.profile_photo_url"
+                    :alt="`${user?.name || 'User'} profile photo`"
+                    class="drawer-avatar-img"
+                  />
+                  <template v-else>👤</template>
+                </span>
                 <div class="drawer-user-meta">
                   <span class="drawer-user-name">{{ user?.name }}</span>
                   <span class="drawer-user-email">{{ user?.email }}</span>
@@ -1038,6 +1046,22 @@ watch(isMobileDrawerOpen, (isOpen) => {
 
 .drawer-avatar {
   font-size: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: var(--color-primary-subtle);
+}
+
+.drawer-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .drawer-user-meta {

@@ -103,7 +103,15 @@ function handleSubmit() {
     <div v-if="item" class="customizer-content">
       <!-- Item Overview Header -->
       <div class="item-summary-bar">
-        <span class="item-emoji" aria-hidden="true">{{ item.emoji || '🍽️' }}</span>
+        <div class="item-media">
+          <img
+            v-if="/^(https?:\/\/|\/|data:image\/)/i.test(item.image_url || '')"
+            :src="item.image_url"
+            :alt="item.name"
+            class="item-photo"
+          />
+          <span v-else class="item-emoji" aria-hidden="true">{{ item.emoji || '🍽️' }}</span>
+        </div>
         <div class="item-info">
           <h4 class="item-name">{{ item.name }}</h4>
           <span class="item-base-price tabular-nums">₱{{ item.price.toFixed(2) }}</span>
@@ -220,11 +228,27 @@ function handleSubmit() {
   gap: var(--space-3);
 }
 
-.item-emoji {
-  font-size: 38px;
-  background-color: var(--color-bg-subtle);
-  padding: 8px;
+.item-media {
+  width: 54px;
+  height: 54px;
   border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.item-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.item-emoji {
+  font-size: 36px;
   line-height: 1;
 }
 
