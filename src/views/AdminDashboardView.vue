@@ -31,6 +31,84 @@ const newStaffName = ref('')
 const newStaffEmail = ref('')
 const newStaffPassword = ref('')
 
+// GCash QR Code Management
+const gcashQrUrl = ref(null)
+const isQrModalOpen = ref(false)
+const isUploadingQr = ref(false)
+const qrError = ref('')
+const qrSuccess = ref('')
+const qrSelectedFile = ref(null)
+const qrPreviewUrl = ref('')
+
+async function fetchGcashQr() {
+  try {
+    const res = await api.get('/payment/gcash-qr')
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+  } catch {
+    gcashQrUrl.value = null
+  }
+}
+
+function openQrModal() {
+  qrError.value = ''
+  qrSuccess.value = ''
+  qrSelectedFile.value = null
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+    qrPreviewUrl.value = ''
+  }
+  isQrModalOpen.value = true
+}
+
+function closeQrModal() {
+  isQrModalOpen.value = false
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+    qrPreviewUrl.value = ''
+  }
+  qrSelectedFile.value = null
+}
+
+function handleQrFileChange(event) {
+  qrError.value = ''
+  qrSuccess.value = ''
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 5 * 1024 * 1024) {
+    qrError.value = 'QR image must be smaller than 5 MB.'
+    return
+  }
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+  }
+  qrSelectedFile.value = file
+  qrPreviewUrl.value = URL.createObjectURL(file)
+}
+
+async function handleUploadGcashQr() {
+  if (!qrSelectedFile.value || isUploadingQr.value) return
+  qrError.value = ''
+  qrSuccess.value = ''
+  isUploadingQr.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append('qr_image', qrSelectedFile.value)
+    const res = await api.post('/admin/payment/gcash-qr', formData)
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+    qrSuccess.value = 'GCash QR code updated! Customers will now see this QR at checkout.'
+    qrSelectedFile.value = null
+    if (qrPreviewUrl.value) {
+      URL.revokeObjectURL(qrPreviewUrl.value)
+      qrPreviewUrl.value = ''
+    }
+  } catch (err) {
+    qrError.value = err.message || 'Failed to upload GCash QR code.'
+  } finally {
+    isUploadingQr.value = false
+  }
+}
+
 async function fetchStaffAndLogs() {
   if (!isAuthenticated.value || !isAdmin.value) {
     staffList.value = []
@@ -75,6 +153,7 @@ watch([isAuthenticated, isAdmin], () => {
 
 onMounted(() => {
   fetchStaffAndLogs()
+  fetchGcashQr()
 })
 
 function openCreateStaffModal() {
@@ -146,6 +225,16 @@ async function toggleStaffStatus(staff) {
     <header v-if="activeTab !== 'menu'" class="admin-header">
       <div>
         <h1 class="admin-title">Admin Management Portal</h1>
+      </div>
+      <div class="admin-header-actions">
+        <BaseButton
+          v-if="isAuthenticated && isAdmin"
+          variant="outline"
+          size="md"
+          @click="openQrModal"
+        >
+          📱 {{ gcashQrUrl ? 'Update GCash QR' : 'Upload GCash QR' }}
+        </BaseButton>
       </div>
     </header>
 
@@ -326,6 +415,59 @@ async function toggleStaffStatus(staff) {
         </BaseButton>
         <BaseButton variant="primary" size="md" :disabled="isSavingStaff" @click="handleSaveStaff">
           {{ isSavingStaff ? 'Creating...' : 'Create Account' }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <!-- GCash QR Code Upload Modal -->
+    <BaseModal
+      :is-open="isQrModalOpen"
+      title="GCash Payment QR Code"
+      max-width="460px"
+      @close="closeQrModal"
+    >
+      <div class="staff-form">
+        <p class="qr-helper-text">
+          Upload or replace the GCash QR code image shown to customers during GCash checkout.
+        </p>
+
+        <p v-if="qrError" class="modal-error-banner" role="alert">{{ qrError }}</p>
+        <div v-if="qrSuccess" class="modal-success" role="status">{{ qrSuccess }}</div>
+
+        <div class="qr-preview-box">
+          <img
+            v-if="qrPreviewUrl || gcashQrUrl"
+            :src="qrPreviewUrl || gcashQrUrl"
+            alt="GCash QR Code"
+            class="qr-preview-img"
+          />
+          <div v-else class="qr-empty-state">
+            No GCash QR code uploaded yet.
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adminGcashQrInput" class="form-label">Select QR Image (PNG, JPG, JFIF, WebP, max 5MB)</label>
+          <input
+            id="adminGcashQrInput"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,.jfif"
+            class="form-input"
+            @change="handleQrFileChange"
+          />
+        </div>
+      </div>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="closeQrModal">Close</BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="!qrSelectedFile"
+          :loading="isUploadingQr"
+          @click="handleUploadGcashQr"
+        >
+          {{ isUploadingQr ? 'Uploading...' : 'Save GCash QR' }}
         </BaseButton>
       </template>
     </BaseModal>
@@ -547,4 +689,50 @@ async function toggleStaffStatus(staff) {
 .skel-w-lg { width: 180px; }
 .skel-w-xl { width: 240px; }
 .skel-ml-auto { margin-left: auto; }
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qr-helper-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.qr-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: var(--space-4);
+  background: var(--color-bg-muted);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.qr-preview-img {
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.qr-empty-state {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.modal-success {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #dcfce7;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 600;
+}
 </style>

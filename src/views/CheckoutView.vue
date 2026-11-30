@@ -3,6 +3,7 @@ import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
+import BaseModal from '../components/common/BaseModal.vue'
 import { useCart, formatCurrency } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
 import { api } from '../services/api'
@@ -44,7 +45,11 @@ function getLineTotalFormatted(item) {
 const customerName = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref('gcash')
-const gcashRef = ref('')
+const gcashQrUrl = ref(null)
+const isLoadingQr = ref(false)
+const isQrZoomOpen = ref(false)
+const proofFile = ref(null)
+const proofPreviewUrl = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
@@ -62,10 +67,46 @@ watch(
   { immediate: true },
 )
 
+async function fetchGcashQr() {
+  isLoadingQr.value = true
+  try {
+    const res = await api.get('/payment/gcash-qr')
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+  } catch {
+    gcashQrUrl.value = null
+  } finally {
+    isLoadingQr.value = false
+  }
+}
+
+function handleProofFileChange(event) {
+  errorMessage.value = ''
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 10 * 1024 * 1024) {
+    errorMessage.value = 'Payment proof image must be smaller than 10 MB.'
+    return
+  }
+  if (proofPreviewUrl.value) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+  }
+  proofFile.value = file
+  proofPreviewUrl.value = URL.createObjectURL(file)
+}
+
+function clearProofFile() {
+  if (proofPreviewUrl.value) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+    proofPreviewUrl.value = ''
+  }
+  proofFile.value = null
+}
+
 onMounted(() => {
   if (!isHoldActive.value && !isEmpty.value) {
     startHold(10)
   }
+  fetchGcashQr()
 })
 
 async function handlePlaceOrder() {
@@ -74,8 +115,8 @@ async function handlePlaceOrder() {
     errorMessage.value = 'Please enter your name for pickup callout.'
     return
   }
-  if (paymentMethod.value === 'gcash' && !gcashRef.value.trim()) {
-    errorMessage.value = 'Please enter your GCash reference number.'
+  if (paymentMethod.value === 'gcash' && !proofFile.value) {
+    errorMessage.value = 'Please upload your GCash payment receipt proof.'
     return
   }
 
@@ -89,15 +130,27 @@ async function handlePlaceOrder() {
       custom_notes: it.custom_notes || '',
     }))
 
-    const payload = {
-      customer_name: customerName.value.trim(),
-      customer_phone: customerPhone.value.trim() || null,
-      payment_method: paymentMethod.value,
-      reference_number: paymentMethod.value === 'gcash' ? gcashRef.value.trim() : null,
-      items: checkoutItems,
+    let requestBody
+    if (paymentMethod.value === 'gcash') {
+      const formData = new FormData()
+      formData.append('customer_name', customerName.value.trim())
+      if (customerPhone.value.trim()) {
+        formData.append('customer_phone', customerPhone.value.trim())
+      }
+      formData.append('payment_method', paymentMethod.value)
+      formData.append('proof_image', proofFile.value)
+      formData.append('items', JSON.stringify(checkoutItems))
+      requestBody = formData
+    } else {
+      requestBody = {
+        customer_name: customerName.value.trim(),
+        customer_phone: customerPhone.value.trim() || null,
+        payment_method: paymentMethod.value,
+        items: checkoutItems,
+      }
     }
 
-    const response = await api.post('/orders/checkout', payload)
+    const response = await api.post('/orders/checkout', requestBody)
     const orderData = response.data?.order || response.data
     const orderUuid = response.data?.order_uuid || orderData?.uuid || orderData?.id
     const queueNumber = response.data?.queue_number || orderData?.formatted_queue_number || '#001'
@@ -224,22 +277,55 @@ async function handlePlaceOrder() {
                 />
                 <div class="payment-info">
                   <span class="payment-title">GCash / E-Wallet</span>
-                  <span class="payment-sub">Scan QR code, submit reference number and screenshot proof</span>
+                  <span class="payment-sub">Scan QR code and upload your payment receipt proof</span>
                 </div>
               </label>
 
-              <!-- GCash Fields -->
+              <!-- GCash QR & Receipt Proof Upload -->
               <div v-if="paymentMethod === 'gcash'" class="gcash-fields">
+                <div class="gcash-qr-section">
+                  <div class="gcash-qr-header">
+                    <span class="form-label">Scan Canteen GCash QR Code</span>
+                    <button
+                      v-if="gcashQrUrl"
+                      type="button"
+                      class="qr-enlarge-btn"
+                      @click="isQrZoomOpen = true"
+                    >
+                      🔍 Enlarge QR
+                    </button>
+                  </div>
+                  <div v-if="isLoadingQr" class="gcash-qr-placeholder">
+                    Loading GCash QR...
+                  </div>
+                  <div
+                    v-else-if="gcashQrUrl"
+                    class="gcash-qr-frame is-clickable"
+                    title="Click to enlarge QR code"
+                    @click="isQrZoomOpen = true"
+                  >
+                    <img :src="gcashQrUrl" alt="Canteen GCash QR Code" class="gcash-qr-img" />
+                  </div>
+                  <div v-else class="gcash-qr-placeholder">
+                    No GCash QR code has been uploaded yet. Please ask staff or pay cash at counter.
+                  </div>
+                </div>
+
                 <div class="form-group">
-                  <label for="gcashRef" class="form-label">GCash Reference Number *</label>
+                  <label for="gcashProof" class="form-label">Upload GCash Receipt Proof *</label>
                   <input
-                    id="gcashRef"
-                    v-model="gcashRef"
-                    type="text"
-                    class="form-input tabular-nums"
-                    placeholder="e.g., 902148192031"
-                    required
+                    id="gcashProof"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,.jfif"
+                    class="form-input"
+                    @change="handleProofFileChange"
                   />
+                  <div v-if="proofPreviewUrl" class="proof-preview-wrap">
+                    <img :src="proofPreviewUrl" alt="Selected GCash receipt proof" class="proof-preview-img" />
+                    <button type="button" class="proof-remove-btn" @click="clearProofFile">
+                      Remove
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -319,6 +405,25 @@ async function handlePlaceOrder() {
         </form>
       </div>
     </div>
+
+    <BaseModal
+      :is-open="isQrZoomOpen"
+      title="Scan GCash QR Code"
+      max-width="540px"
+      @close="isQrZoomOpen = false"
+    >
+      <div class="qr-zoom-body">
+        <img
+          v-if="gcashQrUrl"
+          :src="gcashQrUrl"
+          alt="Enlarged Canteen GCash QR Code"
+          class="qr-zoom-img"
+        />
+      </div>
+      <template #footer>
+        <BaseButton variant="primary" size="md" @click="isQrZoomOpen = false">Done</BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -606,6 +711,111 @@ async function handlePlaceOrder() {
 .total-price {
   font-size: 22px;
   color: var(--color-primary-base);
+}
+
+.gcash-qr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+}
+
+.gcash-qr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qr-enlarge-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-base);
+  cursor: pointer;
+}
+
+.qr-enlarge-btn:hover {
+  background: var(--color-primary-tint);
+}
+
+.gcash-qr-frame {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  background-color: #ffffff;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.gcash-qr-frame.is-clickable {
+  cursor: zoom-in;
+}
+
+.gcash-qr-img {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.qr-zoom-body {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2);
+  background: #ffffff;
+  border-radius: var(--radius-md);
+}
+
+.qr-zoom-img {
+  width: 100%;
+  max-width: 480px;
+  max-height: 75vh;
+  object-fit: contain;
+}
+
+.gcash-qr-placeholder {
+  padding: var(--space-4);
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.proof-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.proof-preview-img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.proof-remove-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-danger-accent);
+  cursor: pointer;
 }
 
 @media (max-width: 768px) {
