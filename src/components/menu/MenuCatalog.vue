@@ -1,11 +1,12 @@
 <script setup>
+import { computed } from 'vue'
 import BaseBadge from '../common/BaseBadge.vue'
 
 function isImageUrl(value) {
   return /^(https?:\/\/|\/|data:image\/)/i.test(value || '')
 }
 
-defineProps({
+const props = defineProps({
   categories: {
     type: Array,
     required: true,
@@ -15,6 +16,14 @@ defineProps({
     required: true,
   },
   activeCategory: {
+    type: String,
+    default: 'all',
+  },
+  searchQuery: {
+    type: String,
+    default: '',
+  },
+  availabilityFilter: {
     type: String,
     default: 'all',
   },
@@ -28,25 +37,163 @@ defineProps({
   },
 })
 
-defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'])
+defineEmits([
+  'select-category',
+  'update:search-query',
+  'update:availability-filter',
+  'customize-item',
+  'quick-add',
+  'toggle-favorite',
+])
+
+const hasActiveFilters = computed(
+  () => Boolean(props.searchQuery.trim()) || props.availabilityFilter !== 'all',
+)
+
+const emptyStateDescription = computed(() => {
+  const trimmed = props.searchQuery.trim()
+  if (trimmed && props.availabilityFilter === 'available') {
+    return `No available items matched "${trimmed}". Try a different keyword or filter.`
+  }
+  if (trimmed && props.availabilityFilter === 'sold_out') {
+    return `No sold-out items matched "${trimmed}". Try a different keyword or filter.`
+  }
+  if (trimmed) {
+    return `No items matched "${trimmed}". Try a different keyword or clear your search.`
+  }
+  if (props.availabilityFilter === 'available') {
+    return 'There are no available dishes in this category right now.'
+  }
+  if (props.availabilityFilter === 'sold_out') {
+    return 'There are no sold-out dishes in this category right now.'
+  }
+  return 'There are no dishes in this category right now. Please choose another tab.'
+})
+
+const displaySections = computed(() => {
+  if (props.items.length === 0) return []
+
+  if (props.activeCategory !== 'all') {
+    const activeCatObj = props.categories.find((cat) => cat.id === props.activeCategory)
+    return [
+      {
+        id: props.activeCategory,
+        name: activeCatObj?.name || props.activeCategory,
+        items: props.items,
+      },
+    ]
+  }
+
+  const grouped = new Map()
+  for (const item of props.items) {
+    const key = item.category || 'others'
+    if (!grouped.has(key)) {
+      grouped.set(key, [])
+    }
+    grouped.get(key).push(item)
+  }
+
+  const sections = props.categories
+    .filter((cat) => cat.id !== 'all' && grouped.has(cat.id))
+    .map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      items: grouped.get(cat.id),
+    }))
+
+  const knownIds = new Set(props.categories.map((c) => c.id))
+  for (const [key, sectionItems] of grouped.entries()) {
+    if (!knownIds.has(key)) {
+      sections.push({
+        id: key,
+        name: key.charAt(0).toUpperCase() + key.slice(1),
+        items: sectionItems,
+      })
+    }
+  }
+
+  return sections
+})
 </script>
 
 <template>
   <div class="menu-catalog">
-    <!-- Category Tabs -->
-    <div class="category-tabs" role="tablist" aria-label="Menu categories">
-      <button
-        v-for="cat in categories"
-        :key="cat.id"
-        type="button"
-        role="tab"
-        :aria-selected="activeCategory === cat.id"
-        class="tab-pill"
-        :class="{ active: activeCategory === cat.id }"
-        @click="$emit('select-category', cat.id)"
-      >
-        {{ cat.name }}
-      </button>
+    <!-- Category Tabs & Search -->
+    <div class="catalog-controls">
+      <div class="category-tabs" role="tablist" aria-label="Menu categories">
+        <button
+          v-for="cat in categories"
+          :key="cat.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeCategory === cat.id"
+          class="tab-pill"
+          :class="{ active: activeCategory === cat.id }"
+          @click="$emit('select-category', cat.id)"
+        >
+          {{ cat.name }}
+        </button>
+      </div>
+
+      <div class="search-controls">
+        <div class="search-box">
+          <svg
+            class="search-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            :value="searchQuery"
+            type="search"
+            class="search-input"
+            placeholder="Search menu..."
+            aria-label="Search menu items"
+            @input="$emit('update:search-query', $event.target.value)"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="search-clear"
+            aria-label="Clear search"
+            @click="$emit('update:search-query', '')"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="select-wrap">
+          <svg
+            class="select-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+          </svg>
+          <select
+            :value="availabilityFilter"
+            class="filter-select"
+            aria-label="Filter by availability"
+            @change="$emit('update:availability-filter', $event.target.value)"
+          >
+            <option value="all">All Items</option>
+            <option value="available">Available</option>
+            <option value="sold_out">Sold Out</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <!-- Skeleton Loading Grid (Matches Picture 1) -->
@@ -67,19 +214,37 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
 
     <!-- Empty State -->
     <div v-else-if="items.length === 0" class="empty-menu-card">
-      <span class="empty-icon" aria-hidden="true">🍽️</span>
-      <h3 class="empty-title">No items found</h3>
-      <p class="empty-sub">There are no dishes in this category right now. Please choose another tab.</p>
+      <span class="empty-icon" aria-hidden="true">{{ hasActiveFilters ? '🔍' : '🍽️' }}</span>
+      <h3 class="empty-title">
+        {{ hasActiveFilters ? 'No matching menu items' : 'No items found' }}
+      </h3>
+      <p class="empty-sub">{{ emptyStateDescription }}</p>
+      <div v-if="hasActiveFilters" class="empty-filter-actions">
+        <button
+          v-if="searchQuery.trim()"
+          type="button"
+          class="clear-search-btn"
+          @click="$emit('update:search-query', '')"
+        >
+          Clear Search
+        </button>
+        <button
+          v-if="availabilityFilter !== 'all'"
+          type="button"
+          class="clear-search-btn"
+          @click="$emit('update:availability-filter', 'all')"
+        >
+          Show All Items
+        </button>
+      </div>
     </div>
 
-    <!-- Live Items Grid (From Database) -->
-    <div v-else class="items-grid">
-      <article
-        v-for="item in items"
-        :key="item.id"
-        class="item-card"
-        :class="{ 'sold-out': item.isSoldOut }"
-        @click="!item.isSoldOut && $emit('customize-item', item)"
+    <!-- Live Items Grid (Grouped by Category in All Items, Flat Grid in Specific Category) -->
+    <div v-else class="sections-stack">
+      <section
+        v-for="section in displaySections"
+        :key="section.id"
+        class="category-section"
       >
         <div class="item-img-placeholder">
           <button
@@ -116,22 +281,67 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
           </BaseBadge>
         </div>
 
-        <div class="item-details">
-          <h3 class="item-name">{{ item.name }}</h3>
-          <p class="item-desc">{{ item.desc }}</p>
-          <div class="item-footer">
-            <span class="item-price tabular-nums">₱{{ item.price.toFixed(2) }}</span>
-            <button
-              type="button"
-              class="add-btn touch-target-mobile"
-              :disabled="item.isSoldOut"
-              @click.stop="$emit('customize-item', item)"
-            >
-              {{ item.isSoldOut ? 'Unavailable' : '+ Add' }}
-            </button>
-          </div>
+        <div class="items-grid">
+          <article
+            v-for="item in section.items"
+            :key="item.id"
+            class="item-card"
+            :class="{ 'sold-out': item.isSoldOut }"
+            @click="!item.isSoldOut && $emit('customize-item', item)"
+          >
+            <div class="item-img-placeholder">
+              <button
+                v-if="isLoggedIn"
+                type="button"
+                class="favorite-heart-btn"
+                :class="{ active: item.isFavorite }"
+                :aria-label="item.isFavorite ? 'Remove from favorites' : 'Add to favorites'"
+                @click.stop="$emit('toggle-favorite', item)"
+              >
+                {{ item.isFavorite ? '❤️' : '🤍' }}
+              </button>
+              <img
+                v-if="isImageUrl(item.image_url)"
+                :src="item.image_url"
+                :alt="item.name"
+                class="food-photo"
+                loading="lazy"
+              />
+              <span v-else class="food-emoji" aria-hidden="true">{{ item.emoji || '🍽️' }}</span>
+              <BaseBadge
+                v-if="item.isSoldOut"
+                variant="danger"
+                class="stock-badge"
+              >
+                Sold Out
+              </BaseBadge>
+              <BaseBadge
+                v-else
+                variant="ready"
+                class="stock-badge"
+              >
+                In Stock ({{ item.stock }})
+              </BaseBadge>
+            </div>
+
+            <div class="item-details">
+              <h3 class="item-name">{{ item.name }}</h3>
+              <p class="item-desc">{{ item.desc }}</p>
+              <div class="item-footer">
+                <span class="item-price tabular-nums">₱{{ item.price.toFixed(2) }}</span>
+                <button
+                  type="button"
+                  class="add-btn touch-target-mobile"
+                  :disabled="item.isSoldOut"
+                  @click.stop="$emit('customize-item', item)"
+                >
+                  {{ item.isSoldOut ? 'Unavailable' : '+ Add' }}
+                </button>
+              </div>
+            </div>
+          </article>
         </div>
-      </article>
+      </section>
     </div>
   </div>
 </template>
@@ -142,12 +352,146 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
   flex-direction: column;
 }
 
+.catalog-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
 .category-tabs {
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
-  padding-bottom: var(--space-4);
-  margin-bottom: var(--space-6);
+  padding-bottom: 2px;
+}
+
+.search-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.search-box {
+  position: relative;
+  width: 220px;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.search-svg {
+  position: absolute;
+  left: 11px;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 7px 28px 7px 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  font-size: 13px;
+  color: var(--color-text-primary);
+  outline: none;
+  min-height: 40px;
+  box-shadow: var(--shadow-subtle);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-input:focus {
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  background: transparent;
+  border: none;
+  font-size: 17px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 2px 5px;
+}
+
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.select-svg {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.filter-select {
+  padding: 7px 12px 7px 30px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  min-height: 40px;
+  box-shadow: var(--shadow-subtle);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.filter-select:focus {
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
+}
+
+.empty-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.clear-search-btn {
+  margin-top: var(--space-4);
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.clear-search-btn:hover {
+  border-color: var(--color-primary-base);
+  color: var(--color-primary-base);
+}
+
+@media (max-width: 640px) {
+  .search-controls {
+    width: 100%;
+  }
+
+  .search-box {
+    flex: 1;
+    min-width: 180px;
+    width: auto;
+  }
 }
 
 .tab-pill {
@@ -169,6 +513,44 @@ defineEmits(['select-category', 'customize-item', 'quick-add', 'toggle-favorite'
   color: var(--color-text-inverse);
   border-color: var(--color-primary-base);
   box-shadow: var(--shadow-subtle);
+}
+
+.sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.category-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.category-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.category-section-title {
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.category-section-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-subtle);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
 }
 
 .items-grid {

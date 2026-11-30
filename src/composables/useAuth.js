@@ -7,6 +7,8 @@ const user = ref(JSON.parse(localStorage.getItem('canteena_user') || 'null'))
 const token = ref(localStorage.getItem('canteena_token') || null)
 const isLoading = ref(false)
 const error = ref(null)
+const isLoginModalOpen = ref(false)
+const isRegisterModalOpen = ref(false)
 
 export function useAuth() {
   const isAuthenticated = computed(() => !!token.value)
@@ -14,6 +16,24 @@ export function useAuth() {
   const isCustomer = computed(() => user.value?.role === 'customer')
   const isStaff = computed(() => ['staff', 'admin'].includes(user.value?.role))
   const isAdmin = computed(() => user.value?.role === 'admin')
+
+  function openLoginModal() {
+    isRegisterModalOpen.value = false
+    isLoginModalOpen.value = true
+  }
+
+  function closeLoginModal() {
+    isLoginModalOpen.value = false
+  }
+
+  function openRegisterModal() {
+    isLoginModalOpen.value = false
+    isRegisterModalOpen.value = true
+  }
+
+  function closeRegisterModal() {
+    isRegisterModalOpen.value = false
+  }
 
   /**
    * Set user session in state and localStorage
@@ -122,6 +142,16 @@ export function useAuth() {
     }
   }
 
+  function updateUser(userData) {
+    user.value = userData
+
+    if (userData) {
+      localStorage.setItem('canteena_user', JSON.stringify(userData))
+    } else {
+      localStorage.removeItem('canteena_user')
+    }
+  }
+
   /**
    * Send a password reset confirmation link to the user's email
    */
@@ -172,8 +202,7 @@ export function useAuth() {
     isLoading.value = true
     try {
       const response = await api.get('/auth/me')
-      user.value = response.data.user || response.data
-      localStorage.setItem('canteena_user', JSON.stringify(user.value))
+      updateUser(response.data.user || response.data)
       return user.value
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -190,11 +219,17 @@ export function useAuth() {
     token,
     isLoading,
     error,
+    isLoginModalOpen,
+    isRegisterModalOpen,
     isAuthenticated,
     role,
     isCustomer,
     isStaff,
     isAdmin,
+    openLoginModal,
+    closeLoginModal,
+    openRegisterModal,
+    closeRegisterModal,
     login,
     sendRegistrationOtp,
     register,
@@ -202,6 +237,7 @@ export function useAuth() {
     resetPassword,
     logout,
     fetchUser,
+    updateUser,
     setSession,
   }
 }

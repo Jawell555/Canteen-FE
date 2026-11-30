@@ -1,15 +1,43 @@
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
+import { api } from '../services/api'
 
-const { user } = useAuth()
+const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const { user, isAuthenticated, updateUser } = useAuth()
+
+const roleLabel = computed(() => {
+  if (user.value?.role === 'admin') return 'Administrator'
+  if (user.value?.role === 'staff') return 'Canteen Staff'
+  if (user.value?.role === 'customer') return 'Customer'
+  return ''
+})
 
 const username = ref(user.value?.name || '')
-const profilePhoto = ref(null)
+const previewPhotoUrl = ref(null)
 const photoInput = ref(null)
 const isEditingProfile = ref(false)
+const isUploadingPhoto = ref(false)
+const isRemovingPhoto = ref(false)
+const isSavingProfile = ref(false)
 const profileMessage = ref('')
+const profileMessageType = ref('info')
+
+const profilePhoto = computed(() => previewPhotoUrl.value || user.value?.profile_photo_url || null)
+
+function clearPreviewUrl() {
+  if (previewPhotoUrl.value) {
+    URL.revokeObjectURL(previewPhotoUrl.value)
+    previewPhotoUrl.value = null
+  }
+}
+
+onUnmounted(() => {
+  clearPreviewUrl()
+})
 
 watch(
   user,
@@ -37,39 +65,131 @@ const passwordMessage = ref('')
 const passwordSuccess = ref(false)
 
 function selectPhoto() {
+  if (isUploadingPhoto.value || isRemovingPhoto.value) return
   photoInput.value?.click()
 }
 
-function handlePhotoUpload(event) {
-  const file = event.target.files[0]
+function formatUploadError(err, fallback) {
+  if (err?.errors?.photo?.[0]) {
+    return err.errors.photo[0]
+  }
+  if (err?.status === 413) {
+    return 'The selected image exceeds the 5MB server upload limit.'
+  }
+  if (err?.status === 0) {
+    return 'Unable to reach the server. Please check your connection and try again.'
+  }
+  return err?.message || fallback
+}
+
+async function handlePhotoUpload(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
 
   if (!file) return
 
-  if (!file.type.startsWith('image/')) {
-    profileMessage.value = 'Please select a valid image.'
+  if (!isAuthenticated.value) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please sign in to upload a profile photo.'
     return
   }
 
-  if (file.size > 5 * 1024 * 1024) {
+  if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please select a valid JPEG, PNG, or WebP image.'
+    return
+  }
+
+  if (file.size > MAX_PHOTO_SIZE_BYTES) {
+    profileMessageType.value = 'error'
     profileMessage.value = 'Image must not exceed 5MB.'
     return
   }
 
-  profilePhoto.value = URL.createObjectURL(file)
+  clearPreviewUrl()
+  previewPhotoUrl.value = URL.createObjectURL(file)
   profileMessage.value = ''
+  isUploadingPhoto.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append('photo', file)
+
+    const response = await api.post('/profile/photo', formData)
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+
+    clearPreviewUrl()
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile photo updated successfully.'
+  } catch (err) {
+    clearPreviewUrl()
+    profileMessageType.value = 'error'
+    profileMessage.value = formatUploadError(err, 'Failed to upload profile photo. Please try again.')
+  } finally {
+    isUploadingPhoto.value = false
+  }
 }
 
-function saveProfile() {
-  if (!username.value.trim()) {
+async function handleRemovePhoto() {
+  if (!user.value?.profile_photo_url || isUploadingPhoto.value || isRemovingPhoto.value) return
+
+  profileMessage.value = ''
+  isRemovingPhoto.value = true
+
+  try {
+    const response = await api.delete('/profile/photo')
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+    clearPreviewUrl()
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile photo removed.'
+  } catch (err) {
+    profileMessageType.value = 'error'
+    profileMessage.value = formatUploadError(err, 'Failed to remove profile photo. Please try again.')
+  } finally {
+    isRemovingPhoto.value = false
+  }
+}
+
+async function saveProfile() {
+  const trimmedName = username.value.trim()
+  if (!trimmedName) {
+    profileMessageType.value = 'error'
     profileMessage.value = 'Username cannot be empty.'
     return
   }
 
-  profileMessage.value = 'Profile changes are ready. Backend connection is still needed.'
-  isEditingProfile.value = false
+  if (!isAuthenticated.value) {
+    profileMessageType.value = 'error'
+    profileMessage.value = 'Please sign in to update your profile.'
+    return
+  }
+
+  profileMessage.value = ''
+  isSavingProfile.value = true
+
+  try {
+    const response = await api.patch('/profile', { name: trimmedName })
+    if (response?.data?.user) {
+      updateUser(response.data.user)
+    }
+    isEditingProfile.value = false
+    profileMessageType.value = 'success'
+    profileMessage.value = response?.message || 'Profile updated successfully.'
+  } catch (err) {
+    profileMessageType.value = 'error'
+    profileMessage.value =
+      err?.errors?.name?.[0] || err?.message || 'Failed to update profile. Please try again.'
+  } finally {
+    isSavingProfile.value = false
+  }
 }
 
 function cancelProfileEdit() {
+  username.value = user.value?.name || ''
   isEditingProfile.value = false
   profileMessage.value = ''
 }
@@ -113,7 +233,7 @@ function changePassword() {
 </script>
 
 <template>
-  <main class="settings-page">
+  <div class="settings-page">
     <div class="settings-container">
 
       <header class="page-heading">
@@ -132,60 +252,116 @@ function changePassword() {
         </div>
 
         <div class="profile-content">
-          <div class="photo-section">
+          <!-- First Column: Profile Photo -->
+          <div class="profile-photo-col">
             <div class="profile-avatar">
               <img v-if="profilePhoto" :src="profilePhoto" alt="Profile photo" />
               <span v-else>{{ username ? username.charAt(0).toUpperCase() : '👤' }}</span>
             </div>
 
-            <div class="photo-details">
-              <strong>Profile Photo</strong>
-              <p>JPG, PNG, or GIF. Maximum size: 5MB.</p>
-
-              <button class="secondary-button" @click="selectPhoto">
-                Upload Photo
+            <div class="photo-actions">
+              <button
+                type="button"
+                class="secondary-button photo-upload-btn"
+                :disabled="isUploadingPhoto || isRemovingPhoto"
+                @click="selectPhoto"
+              >
+                <template v-if="isUploadingPhoto">Uploading...</template>
+                <template v-else>{{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}</template>
               </button>
 
-              <input
-                ref="photoInput"
-                type="file"
-                accept="image/*"
-                hidden
-                @change="handlePhotoUpload"
-              />
+              <button
+                v-if="user?.profile_photo_url && !isUploadingPhoto"
+                type="button"
+                class="photo-remove-btn"
+                :disabled="isRemovingPhoto"
+                @click="handleRemovePhoto"
+              >
+                {{ isRemovingPhoto ? 'Removing...' : 'Remove Photo' }}
+              </button>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label for="username">Username / Display Name</label>
+            <span class="photo-hint">JPG, PNG, or WebP • Max 5MB</span>
+
             <input
-              id="username"
-              v-model="username"
-              type="text"
-              placeholder="Enter your username"
-              :disabled="!isEditingProfile"
+              ref="photoInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              @change="handlePhotoUpload"
             />
           </div>
 
-          <p v-if="profileMessage" class="info-message">
-            {{ profileMessage }}
-          </p>
+          <!-- Second Column: Account Information -->
+          <div class="profile-account-col">
+            <div class="account-identity">
+              <h3 class="account-username">{{ username || 'User' }}</h3>
+              <span v-if="roleLabel" class="role-badge" :class="user?.role">
+                {{ roleLabel }}
+              </span>
+              <p v-if="user?.email" class="account-email">
+                <svg class="email-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <span>{{ user.email }}</span>
+              </p>
+            </div>
 
-          <div class="profile-actions">
-            <template v-if="!isEditingProfile">
-              <button class="primary-button" @click="isEditingProfile = true">
-                Edit Profile
-              </button>
-            </template>
+            <div class="form-group username-group">
+              <label for="username">Username / Display Name</label>
+              <div class="username-row">
+                <input
+                  id="username"
+                  v-model="username"
+                  type="text"
+                  placeholder="Enter your username"
+                  :disabled="!isEditingProfile"
+                />
 
-            <template v-else>
-              <button class="primary-button" @click="saveProfile">
-                Save Changes
-              </button>
-              <button class="secondary-button" @click="cancelProfileEdit">
-                Cancel
-              </button>
-            </template>
+                <div class="profile-actions">
+                  <template v-if="!isEditingProfile">
+                    <button
+                      type="button"
+                      class="primary-button"
+                      @click="isEditingProfile = true"
+                    >
+                      Edit Profile
+                    </button>
+                  </template>
+
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="primary-button"
+                      :disabled="isSavingProfile"
+                      @click="saveProfile"
+                    >
+                      {{ isSavingProfile ? 'Saving...' : 'Save Changes' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      :disabled="isSavingProfile"
+                      @click="cancelProfileEdit"
+                    >
+                      Cancel
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <p
+              v-if="profileMessage"
+              :class="{
+                'success-message': profileMessageType === 'success',
+                'error-message': profileMessageType === 'error',
+                'info-message': profileMessageType === 'info',
+              }"
+            >
+              {{ profileMessage }}
+            </p>
           </div>
         </div>
       </section>
@@ -377,53 +553,61 @@ function changePassword() {
         </form>
       </section>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
 .settings-page {
-  min-height: 100vh;
-  padding: 110px 30px 50px;
-  background: #f7f8fa;
-  color: #252525;
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-primary);
 }
 
 .settings-container {
-  max-width: 950px;
-  margin: auto;
+  max-width: 900px;
+  margin: 0 auto;
 }
 
 .page-heading {
-  margin-bottom: 28px;
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .page-heading h1 {
-  font-size: 30px;
-  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-1);
 }
 
 .page-heading p,
 .section-heading p,
 .setting-row p,
 .photo-details p {
-  color: #777;
+  color: var(--color-text-secondary);
   margin: 0;
   font-size: 14px;
 }
 
 .settings-card {
-  background: white;
-  border: 1px solid #e8e8e8;
-  border-radius: 12px;
-  padding: 26px;
-  margin-bottom: 20px;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-subtle);
+  margin-bottom: var(--space-5);
+}
+
+.settings-card:last-child {
+  margin-bottom: 0;
 }
 
 .section-heading {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 25px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .section-icon {
@@ -432,39 +616,51 @@ function changePassword() {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: #f1f2f5;
-  border-radius: 10px;
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
   font-size: 20px;
 }
 
 .section-heading h2 {
   font-size: 18px;
-  margin: 0 0 6px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  margin: 0 0 4px;
 }
 
 .profile-content {
-  border-top: 1px solid #eee;
-  padding-top: 22px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-5);
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: var(--space-6);
+  align-items: center;
 }
 
-.photo-section {
+.profile-photo-col {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 18px;
-  margin-bottom: 25px;
+  text-align: center;
+  gap: var(--space-3);
+  padding-right: var(--space-5);
+  border-right: 1px solid var(--color-border-subtle);
 }
 
 .profile-avatar {
-  width: 90px;
-  height: 90px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
-  background: #e9e9e9;
+  background-color: var(--color-primary-subtle);
+  border: 2px solid var(--color-border-subtle);
   display: grid;
   place-items: center;
   overflow: hidden;
-  font-size: 32px;
-  font-weight: 700;
-  color: #555;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--color-primary-base);
+  flex-shrink: 0;
 }
 
 .profile-avatar img {
@@ -473,108 +669,253 @@ function changePassword() {
   object-fit: cover;
 }
 
-.photo-details strong {
-  display: block;
-  margin-bottom: 6px;
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
-.photo-details p {
-  margin-bottom: 10px;
+.photo-upload-btn {
+  padding: 8px 14px;
+  font-size: 13px;
+  min-height: 36px;
+}
+
+.photo-upload-btn:disabled,
+.photo-remove-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.photo-remove-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-danger-text);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.photo-remove-btn:hover:not(:disabled) {
+  background-color: var(--status-danger-bg);
+}
+
+.photo-hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+}
+
+.profile-account-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.account-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.account-username {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.role-badge.customer {
+  background-color: var(--status-ready-bg);
+  color: var(--status-ready-text);
+}
+
+.role-badge.staff {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.role-badge.admin {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+
+.account-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.email-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
 }
 
 .form-group {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
+}
+
+.username-group {
+  margin-bottom: 0;
 }
 
 .form-group label {
   display: block;
   font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
 }
 
-.form-group > input {
+.username-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.form-group > input,
+.username-row input {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 7px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
   outline: none;
   font-size: 14px;
+  min-height: 40px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.username-row input {
+  flex: 1;
+  min-width: 0;
 }
 
 .form-group input:focus {
-  border-color: #555;
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
 .form-group input:disabled {
-  background: #f5f5f5;
-  color: #777;
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
 }
 
 .primary-button,
 .secondary-button {
-  border: none;
-  padding: 11px 18px;
-  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
+  min-height: 40px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .primary-button {
-  background: #252525;
-  color: white;
+  background-color: var(--color-primary-base);
+  color: var(--color-text-inverse);
+  box-shadow: var(--shadow-subtle);
 }
 
 .primary-button:hover {
-  background: #444;
+  background-color: var(--color-primary-hover);
+}
+
+.primary-button:active {
+  background-color: var(--color-primary-active);
 }
 
 .secondary-button {
-  background: #f0f0f0;
-  color: #333;
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border-default);
+  color: var(--color-text-primary);
 }
 
 .secondary-button:hover {
-  background: #e4e4e4;
+  background-color: var(--color-border-default);
 }
 
 .profile-actions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.profile-actions button {
+  white-space: nowrap;
 }
 
 .setting-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  padding: 18px 0;
-  border-top: 1px solid #eee;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.setting-row:last-child {
+  padding-bottom: 0;
 }
 
 .setting-row h3 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
 }
 
 .setting-arrow {
-  font-size: 26px;
-  color: #999;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--color-text-muted);
 }
 
 .info-message {
   font-size: 13px;
-  color: #555;
-  margin-bottom: 15px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-3);
+  margin-bottom: 0;
 }
 
 /* TOGGLE SWITCH */
 .switch {
   position: relative;
   display: inline-block;
-  width: 45px;
-  height: 25px;
+  width: 46px;
+  height: 26px;
   flex-shrink: 0;
 }
 
@@ -588,25 +929,30 @@ function changePassword() {
   position: absolute;
   cursor: pointer;
   inset: 0;
-  background: #ccc;
-  border-radius: 30px;
-  transition: 0.3s;
+  background-color: var(--color-border-strong);
+  border-radius: var(--radius-full);
+  transition: background-color 0.2s ease;
 }
 
 .slider::before {
   position: absolute;
   content: "";
-  height: 19px;
-  width: 19px;
+  height: 20px;
+  width: 20px;
   left: 3px;
   bottom: 3px;
-  background: white;
+  background-color: var(--color-bg-surface);
+  box-shadow: var(--shadow-subtle);
   border-radius: 50%;
-  transition: 0.3s;
+  transition: transform 0.2s ease;
 }
 
 .switch input:checked + .slider {
-  background: #333;
+  background-color: var(--color-primary-base);
+}
+
+.switch input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
 .switch input:checked + .slider::before {
@@ -621,10 +967,10 @@ function changePassword() {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  padding: var(--space-5);
+  background-color: rgba(28, 25, 23, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .password-modal {
@@ -633,105 +979,164 @@ function changePassword() {
   max-width: 440px;
   max-height: 90vh;
   overflow-y: auto;
-  background: white;
-  border-radius: 14px;
-  padding: 30px;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-6);
+  box-shadow: var(--shadow-elevated);
 }
 
 .close-button {
   position: absolute;
   top: 12px;
-  right: 18px;
+  right: 16px;
   border: none;
-  background: none;
+  background: transparent;
   font-size: 28px;
-  color: #777;
+  line-height: 1;
+  color: var(--color-text-muted);
   cursor: pointer;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+}
+
+.close-button:hover {
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-primary);
 }
 
 .modal-heading {
   text-align: center;
-  margin-bottom: 25px;
+  margin-bottom: var(--space-6);
 }
 
 .modal-heading .section-icon {
-  margin: 0 auto 12px;
+  margin: 0 auto var(--space-3);
 }
 
 .modal-heading h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-1);
   font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-primary);
 }
 
 .modal-heading p {
-  color: #777;
+  color: var(--color-text-secondary);
   font-size: 13px;
+  margin: 0;
 }
 
 .password-input {
   display: flex;
-  border: 1px solid #ddd;
-  border-radius: 7px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface);
   overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .password-input:focus-within {
-  border-color: #555;
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
 .password-input input {
   flex: 1;
   min-width: 0;
-  padding: 12px;
+  padding: 10px 14px;
   border: none;
   outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
   font-size: 14px;
 }
 
 .password-input button {
   border: none;
-  background: white;
-  color: #555;
+  border-left: 1px solid var(--color-border-subtle);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
   padding: 0 12px;
   cursor: pointer;
+}
+
+.password-input button:hover {
+  color: var(--color-primary-base);
 }
 
 .full-button,
 .cancel-button {
   width: 100%;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .cancel-button {
-  padding: 11px;
-  border: 1px solid #ddd;
-  border-radius: 7px;
-  background: white;
+  padding: 10px 18px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 40px;
   cursor: pointer;
+}
+
+.cancel-button:hover {
+  background-color: var(--color-bg-subtle);
 }
 
 .error-message,
 .success-message {
   font-size: 13px;
-  margin: 10px 0;
+  font-weight: 600;
+  margin: var(--space-3) 0;
 }
 
 .error-message {
-  color: #c0392b;
+  color: var(--status-danger-text);
 }
 
 .success-message {
-  color: #218838;
+  color: var(--status-ready-text);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .settings-page {
-    padding: 90px 16px 35px;
+    padding: var(--space-5) var(--space-4);
   }
 
   .settings-card {
-    padding: 20px;
+    padding: var(--space-5);
+  }
+
+  .profile-content {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+  }
+
+  .profile-photo-col {
+    padding-right: 0;
+    padding-bottom: var(--space-5);
+    border-right: none;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .username-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .username-row .primary-button,
+  .username-row .secondary-button {
+    padding: 9px 14px;
+    font-size: 13px;
   }
 
   .setting-row {
@@ -739,7 +1144,7 @@ function changePassword() {
   }
 
   .password-modal {
-    padding: 25px 20px;
+    padding: var(--space-6) var(--space-5);
   }
 }
 </style>

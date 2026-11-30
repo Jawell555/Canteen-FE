@@ -282,29 +282,35 @@ function openEditModal(item, focusMessage = '') {
   isModalOpen.value = true
 }
 
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
+
 function handleFileSelect(event) {
   const file = event.target?.files?.[0]
+  if (event.target) {
+    event.target.value = ''
+  }
   if (!file) return
   applySelectedFile(file)
 }
 
 function handleFileDrop(event) {
+  if (isSaving.value) return
   const file = event.dataTransfer?.files?.[0]
-  if (!file || !file.type.startsWith('image/')) {
-    fieldErrors.value.image = 'Please drop a valid image file (JPG, PNG, WEBP, GIF).'
+  if (!file || !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    fieldErrors.value.image = 'Please drop a valid JPG, PNG, or WebP image.'
     return
   }
   applySelectedFile(file)
 }
 
 function applySelectedFile(file) {
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-  if (!allowed.includes(file.type)) {
-    fieldErrors.value.image = 'Unsupported format. Use JPG, PNG, WEBP, or GIF.'
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    fieldErrors.value.image = 'Unsupported format. Use JPG, PNG, or WebP.'
     return
   }
-  if (file.size > 5 * 1024 * 1024) {
-    fieldErrors.value.image = 'Image must be 5 MB or smaller.'
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    fieldErrors.value.image = 'Menu image must not exceed 5MB.'
     return
   }
   delete fieldErrors.value.image
@@ -364,6 +370,26 @@ function validateForm() {
   return Object.keys(errors).length === 0
 }
 
+function formatSaveError(err) {
+  if (err?.errors?.image?.[0]) {
+    fieldErrors.value.image = err.errors.image[0]
+    return err.errors.image[0]
+  }
+  if (err?.errors && Object.keys(err.errors).length > 0) {
+    const firstKey = Object.keys(err.errors)[0]
+    if (Array.isArray(err.errors[firstKey]) && err.errors[firstKey][0]) {
+      return err.errors[firstKey][0]
+    }
+  }
+  if (err?.status === 413) {
+    return 'Menu image exceeds the 5MB server upload limit.'
+  }
+  if (err?.status === 0) {
+    return 'Unable to reach the server. Please check your connection and try again.'
+  }
+  return err?.message || 'Could not save menu item.'
+}
+
 async function handleSaveItem() {
   if (props.readOnly || isSaving.value) return
   if (!validateForm()) return
@@ -412,7 +438,7 @@ async function handleSaveItem() {
     isModalOpen.value = false
     revokeObjectPreview()
   } catch (err) {
-    formError.value = err.message || 'Could not save menu item.'
+    formError.value = formatSaveError(err)
   } finally {
     isSaving.value = false
   }
@@ -549,7 +575,8 @@ async function executeDeleteItem() {
   try {
     await api.delete(`/admin/menu/${targetId}`)
     showToast(`Deleted "${deletedName}"`)
-  } catch {
+  } catch (err) {
+    showToast(err?.message || `Failed to delete "${deletedName}"`, 'warning')
     fetchAdminMenu()
   }
 }
@@ -922,17 +949,28 @@ async function handleConfirmModalAction() {
             <input
               ref="fileInputRef"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp"
               class="sr-only-input"
+              :disabled="isSaving"
               @change="handleFileSelect"
             />
             <template v-if="imagePreviewUrl">
               <img :src="imagePreviewUrl" alt="Menu item preview" class="upload-preview-img" />
               <div class="upload-overlay-actions" @click.stop>
-                <button type="button" class="photo-chip-btn" @click="fileInputRef?.click()">
+                <button
+                  type="button"
+                  class="photo-chip-btn"
+                  :disabled="isSaving"
+                  @click="fileInputRef?.click()"
+                >
                   Change
                 </button>
-                <button type="button" class="photo-chip-btn danger" @click="clearSelectedImage">
+                <button
+                  type="button"
+                  class="photo-chip-btn danger"
+                  :disabled="isSaving"
+                  @click="clearSelectedImage"
+                >
                   Remove
                 </button>
               </div>
@@ -1060,11 +1098,19 @@ async function handleConfirmModalAction() {
           <span v-else></span>
 
           <div class="modal-footer-right">
-            <BaseButton variant="ghost" size="md" @click="isModalOpen = false">
+            <BaseButton variant="ghost" size="md" :disabled="isSaving" @click="isModalOpen = false">
               Cancel
             </BaseButton>
             <BaseButton variant="primary" size="md" :loading="isSaving" @click="handleSaveItem">
-              {{ isEditing ? 'Save Changes' : 'Create Item' }}
+              {{
+                isSaving
+                  ? imageFile
+                    ? 'Uploading image...'
+                    : 'Saving...'
+                  : isEditing
+                    ? 'Save Changes'
+                    : 'Create Item'
+              }}
             </BaseButton>
           </div>
         </div>

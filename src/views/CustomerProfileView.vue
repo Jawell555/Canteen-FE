@@ -23,18 +23,6 @@ const roleLabel = computed(() => {
   return 'Customer'
 })
 
-const profileDescription = computed(() => {
-  if (isAdmin.value) {
-    return 'Canteen Administrator • Manages and oversees canteen operations'
-  }
-
-  if (isStaff.value) {
-    return 'Canteen Staff • Handles customer orders and food preparation'
-  }
-
-  return 'Campus Customer'
-})
-
 const activeTab = ref('history')
 const isFeedbackModalOpen = ref(false)
 const selectedOrderForFeedback = ref(null)
@@ -416,7 +404,13 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
     <!-- Profile Card Header -->
 <header class="profile-header-card">
   <div class="avatar-circle" aria-hidden="true">
-    👤
+    <img
+      v-if="user?.profile_photo_url"
+      :src="user.profile_photo_url"
+      :alt="`${user?.name || 'User'} profile photo`"
+      class="avatar-photo"
+    />
+    <template v-else>👤</template>
   </div>
 
   <div class="profile-info">
@@ -424,7 +418,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
       {{ user?.name || 'User' }}
     </h1>
 
-    <div class="profile-role">
+    <div class="profile-meta-stack">
       <span
         class="role-badge"
         :class="user?.role"
@@ -432,14 +426,14 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
         {{ roleLabel }}
       </span>
 
-      <p class="profile-sub">
-        {{ user?.email || 'No email available' }}
+      <p class="profile-sub profile-email-row">
+        <svg class="email-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+        </svg>
+        <span>{{ user?.email || 'No email available' }}</span>
       </p>
     </div>
-
-    <p class="profile-description">
-      {{ profileDescription }}
-    </p>
   </div>
 
   <!-- Customer-only order statistics -->
@@ -451,18 +445,8 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   </div>
 </header>
 
-<!-- Unauthenticated Guest Notice -->
-<section v-if="!isAuthenticated" class="empty-favorites-box">
-  <span class="empty-fav-icon" aria-hidden="true">🔐</span>
-  <h2 class="empty-fav-title">Sign in to view your profile</h2>
-  <p class="empty-fav-sub">Log in as a customer to see your saved favorite meals and order history.</p>
-  <BaseButton variant="primary" size="md" @click="router.push('/')">
-    Browse Today's Menu
-  </BaseButton>
-</section>
-
 <!-- General Information for Staff and Admin -->
-<section v-else-if="!isCustomer" class="general-info-section">
+<section v-if="isAuthenticated && !isCustomer" class="general-info-section">
 
   <div class="section-heading">
     <h2>General Information</h2>
@@ -716,7 +700,15 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
               ❤️
             </button>
             <div class="fav-top-row">
-              <span class="fav-emoji" aria-hidden="true">{{ fav.emoji }}</span>
+              <div class="fav-media">
+                <img
+                  v-if="/^(https?:\/\/|\/|data:image\/)/i.test(fav.image_url || '')"
+                  :src="fav.image_url"
+                  :alt="fav.name"
+                  class="fav-photo"
+                />
+                <span v-else class="fav-emoji" aria-hidden="true">{{ fav.emoji || '🍽️' }}</span>
+              </div>
               <BaseBadge
                 v-if="getLiveItemStock(fav).isSoldOut"
                 variant="danger"
@@ -781,12 +773,27 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 </template>
 
 <style scoped>
-/* PROFILE ROLE */
-.profile-role {
+/* PROFILE META STACK */
+.profile-meta-stack {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.profile-email-row {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.email-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
 }
 
 .role-badge {
@@ -813,12 +820,6 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 .role-badge.admin {
   background-color: #fee2e2;
   color: #991b1b;
-}
-
-.profile-description {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  margin-top: 6px;
 }
 
 /* GENERAL INFORMATION */
@@ -922,10 +923,20 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   align-items: center;
   justify-content: center;
   font-size: 28px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .profile-info {
   flex: 1;
+  min-width: 0;
 }
 
 .profile-name {
@@ -1222,8 +1233,28 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   line-height: 1.5;
 }
 
+.fav-media {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.fav-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .fav-emoji {
-  font-size: 36px;
+  font-size: 32px;
+  line-height: 1;
 }
 
 .fav-name {

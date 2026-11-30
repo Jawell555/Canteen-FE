@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from './BaseButton.vue'
 import BaseAlert from './BaseAlert.vue'
+import PasswordInput from './PasswordInput.vue'
 import { useAuth } from '../../composables/useAuth'
 
 const props = defineProps({
@@ -328,7 +329,6 @@ async function handleVerifyAndRegister() {
 
     name.value = ''
     email.value = ''
-    phoneNumber.value = ''
     password.value = ''
     confirmPassword.value = ''
     otpDigits.value = ['', '', '', '', '', '']
@@ -408,12 +408,61 @@ async function handleVerifyAndRegister() {
             {{ successMessage }}
           </BaseAlert>
 
-          <Transition name="step-slide" mode="out-in">
-            <form
-              v-if="step === 'details'"
-              key="details-form"
-              class="login-form"
-              @submit.prevent="handleSendOtp"
+          <form class="login-form" @submit.prevent="handleRegister">
+            <div class="form-group">
+              <label for="registerName" class="form-label">Full Name</label>
+              <input
+                id="registerName"
+                v-model="name"
+                type="text"
+                class="form-input"
+                placeholder="e.g., Maria Santos"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="registerEmail" class="form-label">Email Address</label>
+              <input
+                id="registerEmail"
+                v-model="email"
+                type="email"
+                autocomplete="email"
+                class="form-input"
+                placeholder="e.g., maria@example.com"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="registerPassword" class="form-label">Password</label>
+              <PasswordInput
+                id="registerPassword"
+                v-model="password"
+                placeholder="••••••••"
+                required
+                minlength="6"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="registerConfirmPassword" class="form-label">Confirm Password</label>
+              <PasswordInput
+                id="registerConfirmPassword"
+                v-model="confirmPassword"
+                placeholder="••••••••"
+                required
+                minlength="6"
+              />
+            </div>
+
+            <BaseButton
+              variant="primary"
+              block
+              size="lg"
+              type="submit"
+              class="mt-4"
+              :loading="isLoading"
             >
               <div class="form-group">
                 <label for="registerName" class="form-label">Full Name</label>
