@@ -16,16 +16,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'switch-to-login'])
 
 const router = useRouter()
-const { sendRegistrationOtp, register, forgotPassword, isLoading } = useAuth()
+const { sendRegistrationOtp, register, isLoading } = useAuth()
 
-const step = ref('details') // 'details' | 'otp' | 'forgot'
+const step = ref('details') // 'details' | 'otp'
 const name = ref('')
 const email = ref('')
 const phoneNumber = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const forgotEmail = ref('')
-const forgotSent = ref(false)
 const otpDigits = ref(['', '', '', '', '', ''])
 const otpInputs = ref([])
 const resendCooldown = ref(0)
@@ -76,8 +74,6 @@ function startResendCooldown(seconds = 60) {
 function resetModalState() {
   stopTimers()
   step.value = 'details'
-  forgotEmail.value = ''
-  forgotSent.value = false
   otpDigits.value = ['', '', '', '', '', '']
   resendCooldown.value = 0
   errorMessage.value = ''
@@ -213,40 +209,8 @@ async function handleResendOtp() {
 function handleBackToDetails() {
   errorMessage.value = ''
   successMessage.value = ''
-  forgotSent.value = false
   otpDigits.value = ['', '', '', '', '', '']
   step.value = 'details'
-}
-
-function openForgotPassword() {
-  errorMessage.value = ''
-  successMessage.value = ''
-  forgotSent.value = false
-  if (!forgotEmail.value && email.value.trim()) {
-    forgotEmail.value = email.value.trim().toLowerCase()
-  }
-  step.value = 'forgot'
-}
-
-async function handleSendForgotPassword() {
-  if (resendCooldown.value > 0 && forgotSent.value) return
-  errorMessage.value = ''
-  successMessage.value = ''
-
-  const trimmedEmail = forgotEmail.value.trim().toLowerCase()
-  if (!trimmedEmail || !trimmedEmail.includes('@')) {
-    errorMessage.value = 'Please enter your registered email address.'
-    return
-  }
-
-  try {
-    const data = await forgotPassword(trimmedEmail)
-    forgotSent.value = true
-    startResendCooldown(data?.resend_cooldown_seconds || 60)
-    successMessage.value = `A password reset confirmation link has been sent to ${data?.email || trimmedEmail}. Open the link in your email to set a new password.`
-  } catch (err) {
-    errorMessage.value = extractApiError(err, 'Could not send password reset email. Please try again.')
-  }
 }
 
 function handleOtpInput(index, event) {
@@ -366,24 +330,16 @@ async function handleVerifyAndRegister() {
 
           <div class="login-header">
             <span class="login-icon" aria-hidden="true">
-              {{ step === 'otp' ? '✉️' : step === 'forgot' ? '🔑' : '📝' }}
+              {{ step === 'otp' ? '✉️' : '📝' }}
             </span>
             <h2 id="registerModalTitle" class="login-title">
-              {{
-                step === 'otp'
-                  ? 'Verify Your Email'
-                  : step === 'forgot'
-                    ? 'Forgot Password'
-                    : 'Create Your Account'
-              }}
+              {{ step === 'otp' ? 'Verify Your Email' : 'Create Your Account' }}
             </h2>
             <p class="login-sub">
               {{
                 step === 'otp'
                   ? `Enter the 6-digit code sent to ${email.trim().toLowerCase()}`
-                  : step === 'forgot'
-                    ? 'Enter your email address to receive a password reset confirmation link'
-                    : 'Register to place orders and track your meals'
+                  : 'Register to place orders and track your meals'
               }}
             </p>
           </div>
@@ -492,78 +448,6 @@ async function handleVerifyAndRegister() {
                 :loading="isLoading"
               >
                 {{ isLoading ? 'Sending Code...' : 'Send Verification Code' }}
-              </BaseButton>
-
-              <div class="forgot-link-row">
-                <button
-                  type="button"
-                  class="text-action-btn"
-                  @click="openForgotPassword"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-            </form>
-
-            <form
-              v-else-if="step === 'forgot'"
-              key="forgot-form"
-              class="login-form"
-              @submit.prevent="handleSendForgotPassword"
-            >
-              <div class="form-group">
-                <label for="registerForgotEmail" class="form-label">Email Address</label>
-                <input
-                  id="registerForgotEmail"
-                  v-model="forgotEmail"
-                  type="email"
-                  class="form-input"
-                  placeholder="e.g., maria@example.com"
-                  autocomplete="email"
-                  required
-                  @input="
-                    () => {
-                      errorMessage = ''
-                      forgotSent = false
-                    }
-                  "
-                />
-              </div>
-
-              <div class="otp-actions-row">
-                <button
-                  type="button"
-                  class="text-action-btn"
-                  :disabled="isLoading"
-                  @click="handleBackToDetails"
-                >
-                  ← Back to Sign Up
-                </button>
-
-                <span
-                  v-if="forgotSent && resendCooldown > 0"
-                  class="text-action-btn tabular-nums"
-                >
-                  Resend in {{ formattedCooldown }}
-                </span>
-              </div>
-
-              <BaseButton
-                variant="primary"
-                block
-                size="lg"
-                type="submit"
-                class="mt-2"
-                :disabled="forgotSent && resendCooldown > 0"
-                :loading="isLoading"
-              >
-                {{
-                  isLoading
-                    ? 'Sending Reset Link...'
-                    : forgotSent
-                      ? 'Resend Reset Link'
-                      : 'Send Confirmation Link'
-                }}
               </BaseButton>
             </form>
 
@@ -885,12 +769,6 @@ async function handleVerifyAndRegister() {
   .switch-btn:hover {
     color: var(--color-primary-dark);
   }
-}
-
-.forgot-link-row {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--space-1);
 }
 
 /* Transitions (< 300ms, GPU composited only) */
