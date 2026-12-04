@@ -1510,7 +1510,7 @@ async function handleConfirmModalAction() {
   font-size: 13px;
   color: var(--color-text-primary);
   outline: none;
-  min-height: 38px;
+  height: 40px;
   box-shadow: var(--shadow-subtle);
   transition:
     border-color 0.15s ease,
@@ -1535,6 +1535,7 @@ async function handleConfirmModalAction() {
 
 .select-wrap {
   position: relative;
+  width: 210px;
   display: inline-flex;
   align-items: center;
 }
@@ -1549,6 +1550,7 @@ async function handleConfirmModalAction() {
 }
 
 .filter-select {
+  width: 100%;
   padding: 7px 12px 7px 30px;
   border-radius: 8px;
   border: 1px solid var(--color-border-default);
@@ -1558,7 +1560,7 @@ async function handleConfirmModalAction() {
   font-weight: 600;
   outline: none;
   cursor: pointer;
-  min-height: 38px;
+  height: 40px;
   box-shadow: var(--shadow-subtle);
   transition: border-color 0.15s ease;
 }
@@ -1570,10 +1572,13 @@ async function handleConfirmModalAction() {
 /* Modern Architectural Underline Category Tabs */
 .category-tabs-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-end;
   gap: 4px;
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
   border-bottom: 1.5px solid var(--color-border-default);
 }
 
@@ -1581,6 +1586,7 @@ async function handleConfirmModalAction() {
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
   padding: 10px 16px;
   border: none;
@@ -1601,7 +1607,7 @@ async function handleConfirmModalAction() {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1.5px;
+  bottom: 0;
   height: 2.5px;
   background-color: var(--color-primary-base);
   border-radius: 2px 2px 0 0;
@@ -2326,7 +2332,8 @@ async function handleConfirmModalAction() {
   }
 
   .scope-controls,
-  .search-box {
+  .search-box,
+  .select-wrap {
     width: 100%;
   }
 
