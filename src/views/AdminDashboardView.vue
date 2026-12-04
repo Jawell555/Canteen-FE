@@ -1,134 +1,272 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../services/api'
+import { useAuth } from '../composables/useAuth'
 import AdminSalesReport from '../components/admin/AdminSalesReport.vue'
 import AdminMenuManager from '../components/admin/AdminMenuManager.vue'
+import AdminReviews from '../components/admin/AdminReviews.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseModal from '../components/common/BaseModal.vue'
 
-const activeTab = ref('reports')
+const route = useRoute()
+const { isAdmin, isAuthenticated } = useAuth()
 
-// Mock Staff Accounts matching admin.contract.md
-const staffList = ref([
-  { id: 1, name: 'Alex Cruz', email: 'alex.staff@canteena.local', role: 'staff', is_active: true },
-  { id: 2, name: 'Elena Ramos', email: 'elena.kitchen@canteena.local', role: 'staff', is_active: true },
-  { id: 3, name: 'Ben Torres', email: 'ben.former@canteena.local', role: 'staff', is_active: false },
-])
+const activeTab = computed(() =>
+  ['menu', 'reports', 'staff', 'audit', 'reviews'].includes(route.query.tab)
+    ? route.query.tab
+    : 'reports',
+)
+
+const staffList = ref([])
+const auditLogs = ref([])
+const isLoadingStaff = ref(false)
+const isLoadingLogs = ref(false)
 
 const isStaffModalOpen = ref(false)
+const isSavingStaff = ref(false)
+const staffModalError = ref('')
 const newStaffName = ref('')
 const newStaffEmail = ref('')
 const newStaffPassword = ref('')
+
+// GCash QR Code Management
+const gcashQrUrl = ref(null)
+const isQrModalOpen = ref(false)
+const isUploadingQr = ref(false)
+const qrError = ref('')
+const qrSuccess = ref('')
+const qrSelectedFile = ref(null)
+const qrPreviewUrl = ref('')
+
+async function fetchGcashQr() {
+  try {
+    const res = await api.get('/payment/gcash-qr')
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+  } catch {
+    gcashQrUrl.value = null
+  }
+}
+
+function openQrModal() {
+  qrError.value = ''
+  qrSuccess.value = ''
+  qrSelectedFile.value = null
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+    qrPreviewUrl.value = ''
+  }
+  isQrModalOpen.value = true
+}
+
+function closeQrModal() {
+  isQrModalOpen.value = false
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+    qrPreviewUrl.value = ''
+  }
+  qrSelectedFile.value = null
+}
+
+function handleQrFileChange(event) {
+  qrError.value = ''
+  qrSuccess.value = ''
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 5 * 1024 * 1024) {
+    qrError.value = 'QR image must be smaller than 5 MB.'
+    return
+  }
+  if (qrPreviewUrl.value) {
+    URL.revokeObjectURL(qrPreviewUrl.value)
+  }
+  qrSelectedFile.value = file
+  qrPreviewUrl.value = URL.createObjectURL(file)
+}
+
+async function handleUploadGcashQr() {
+  if (!qrSelectedFile.value || isUploadingQr.value) return
+  qrError.value = ''
+  qrSuccess.value = ''
+  isUploadingQr.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append('qr_image', qrSelectedFile.value)
+    const res = await api.post('/admin/payment/gcash-qr', formData)
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+    qrSuccess.value = 'GCash QR code updated! Customers will now see this QR at checkout.'
+    qrSelectedFile.value = null
+    if (qrPreviewUrl.value) {
+      URL.revokeObjectURL(qrPreviewUrl.value)
+      qrPreviewUrl.value = ''
+    }
+  } catch (err) {
+    qrError.value = err.message || 'Failed to upload GCash QR code.'
+  } finally {
+    isUploadingQr.value = false
+  }
+}
+
+async function fetchStaffAndLogs() {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    staffList.value = []
+    auditLogs.value = []
+    return
+  }
+
+  isLoadingStaff.value = true
+  isLoadingLogs.value = true
+
+  await Promise.all([
+    api
+      .get('/admin/staff')
+      .then((staffRes) => {
+        staffList.value = Array.isArray(staffRes.data?.staff)
+          ? staffRes.data.staff.filter((member) => member?.role === 'staff')
+          : []
+      })
+      .catch(() => {
+        staffList.value = []
+      })
+      .finally(() => {
+        isLoadingStaff.value = false
+      }),
+    api
+      .get('/admin/audit-logs')
+      .then((logsRes) => {
+        auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
+      })
+      .catch(() => {
+        auditLogs.value = []
+      })
+      .finally(() => {
+        isLoadingLogs.value = false
+      }),
+  ])
+}
+
+watch([isAuthenticated, isAdmin], () => {
+  fetchStaffAndLogs()
+})
+
+onMounted(() => {
+  fetchStaffAndLogs()
+  fetchGcashQr()
+})
 
 function openCreateStaffModal() {
   newStaffName.value = ''
   newStaffEmail.value = ''
   newStaffPassword.value = ''
+  staffModalError.value = ''
   isStaffModalOpen.value = true
 }
 
-function handleSaveStaff() {
-  if (!newStaffName.value.trim() || !newStaffEmail.value.trim()) return
+async function handleSaveStaff() {
+  if (isSavingStaff.value) return
+  if (!newStaffName.value.trim() || !newStaffEmail.value.trim() || !newStaffPassword.value.trim()) {
+    staffModalError.value = 'Please fill in full name, email address, and temporary password.'
+    return
+  }
 
-  staffList.value.push({
-    id: Date.now(),
+  staffModalError.value = ''
+  isSavingStaff.value = true
+
+  const payload = {
     name: newStaffName.value.trim(),
     email: newStaffEmail.value.trim(),
+    password: newStaffPassword.value.trim(),
     role: 'staff',
-    is_active: true,
-  })
+  }
 
-  isStaffModalOpen.value = false
+  try {
+    const res = await api.post('/admin/staff', payload)
+    if (res.data?.id) {
+      staffList.value.push(res.data)
+    }
+    isStaffModalOpen.value = false
+  } catch (err) {
+    staffModalError.value = err.message || 'Could not create staff account.'
+  } finally {
+    isSavingStaff.value = false
+  }
 }
 
-function toggleStaffStatus(staff) {
-  staff.is_active = !staff.is_active
+async function toggleStaffStatus(staff) {
+  const prev = staff.is_active
+  staff.is_active = !prev
+  try {
+    await api.patch(`/admin/staff/${staff.id}/toggle-active`)
+  } catch {
+    staff.is_active = prev
+  }
 }
-
-// Mock Audit Logs matching admin.contract.md
-const auditLogs = ref([
-  {
-    id: 501,
-    action: 'cancel_order',
-    user_name: 'Elena Ramos (Staff)',
-    entity_type: 'orders',
-    entity_id: 42,
-    details: 'Order #042 cancelled. Reason: Out of raw ingredients for sinigang.',
-    created_at: 'Nov 13, 2026 • 12:40 PM',
-  },
-  {
-    id: 502,
-    action: 'verify_payment',
-    user_name: 'Alex Cruz (Staff)',
-    entity_type: 'orders',
-    entity_id: 41,
-    details: 'GCash Ref 902148192031 verified for ₱85.00',
-    created_at: 'Nov 13, 2026 • 12:38 PM',
-  },
-  {
-    id: 503,
-    action: 'toggle_stockout',
-    user_name: 'Alex Cruz (Staff)',
-    entity_type: 'menu_items',
-    entity_id: 104,
-    details: 'Item #104 (Iced Calamansi Juice) marked as Sold Out.',
-    created_at: 'Nov 13, 2026 • 11:15 AM',
-  },
-])
 </script>
 
 <template>
-  <div class="admin-dashboard">
-    <!-- Top Header -->
-    <header class="admin-header">
+  <div class="admin-dashboard" :class="{ 'menu-top-compact': activeTab === 'menu' }">
+    <!-- Read-Only Banner for Unauthenticated / Non-Admin Users -->
+    <div
+      v-if="!isAuthenticated || !isAdmin"
+      class="admin-auth-guard"
+      style="
+        background: #fffbeb;
+        border: 1.5px solid #fde68a;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      "
+    >
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="font-size: 24px">🔒</span>
+        <div>
+          <strong style="color: #92400e; font-size: 14px; display: block"
+            >Administrator Access Required</strong
+          >
+          <span style="color: #b45309; font-size: 13px"
+            >You are currently previewing in read-only mode. Sign in as an administrator to save
+            mutations directly to Neon PostgreSQL.</span
+          >
+        </div>
+      </div>
+      <router-link
+        to="/admin"
+        style="
+          background: #b45309;
+          color: white;
+          padding: 8px 16px;
+          border-radius: 6px;
+          font-weight: 700;
+          text-decoration: none;
+          font-size: 13px;
+        "
+      >
+        Sign In as Admin
+      </router-link>
+    </div>
+
+    <!-- Top Header (Hidden on Menu tab so menu workspace sits at top) -->
+    <header v-if="activeTab !== 'menu'" class="admin-header">
       <div>
         <h1 class="admin-title">Admin Management Portal</h1>
-        <p class="admin-sub">Business performance, inventory control, and staff administration</p>
       </div>
-
-      <!-- Navigation Tabs -->
-      <nav class="admin-tabs" role="tablist" aria-label="Admin Sections">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'reports'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'reports' }"
-          @click="activeTab = 'reports'"
+      <div class="admin-header-actions">
+        <BaseButton
+          v-if="isAuthenticated && isAdmin"
+          variant="outline"
+          size="md"
+          @click="openQrModal"
         >
-          📊 Reports
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'menu'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'menu' }"
-          @click="activeTab = 'menu'"
-        >
-          🍲 Menu
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'staff'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'staff' }"
-          @click="activeTab = 'staff'"
-        >
-          👥 Staff
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'audit'"
-          class="tab-btn"
-          :class="{ active: activeTab === 'audit' }"
-          @click="activeTab = 'audit'"
-        >
-          📜 Audit Trail
-        </button>
-      </nav>
+          📱 {{ gcashQrUrl ? 'Update GCash QR' : 'Upload GCash QR' }}
+        </BaseButton>
+      </div>
     </header>
 
     <!-- Tab 1: Sales Analytics & Reporting (T031) -->
@@ -165,7 +303,21 @@ const auditLogs = ref([
             </tr>
           </thead>
           <tbody>
-            <tr v-for="staff in staffList" :key="staff.id">
+            <template v-if="isLoadingStaff">
+              <tr v-for="n in 3" :key="'staff-skel-' + n">
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-lg shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td class="text-right">
+                  <div class="skel-line skel-w-sm skel-ml-auto shimmer"></div>
+                </td>
+              </tr>
+            </template>
+            <tr v-else-if="staffList.length === 0">
+              <td colspan="5" class="table-empty-cell">No staff accounts found.</td>
+            </tr>
+            <tr v-else v-for="staff in staffList" :key="staff.id">
               <td class="font-bold">{{ staff.name }}</td>
               <td>{{ staff.email }}</td>
               <td>
@@ -197,7 +349,9 @@ const auditLogs = ref([
       <div class="section-top-bar">
         <div>
           <h2 class="section-title">Transaction & Operations Audit Trail</h2>
-          <p class="section-sub">Immutable log of cashier actions, order voids, and inventory updates</p>
+          <p class="section-sub">
+            Immutable log of cashier actions, order voids, and inventory updates
+          </p>
         </div>
       </div>
 
@@ -213,18 +367,42 @@ const auditLogs = ref([
             </tr>
           </thead>
           <tbody>
-            <tr v-for="log in auditLogs" :key="log.id">
+            <template v-if="isLoadingLogs">
+              <tr v-for="n in 4" :key="'log-skel-' + n">
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-md shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-xl shimmer"></div></td>
+              </tr>
+            </template>
+            <tr v-else-if="auditLogs.length === 0">
+              <td colspan="5" class="table-empty-cell">No audit logs recorded yet.</td>
+            </tr>
+            <tr v-else v-for="log in auditLogs" :key="log.id">
               <td class="tabular-nums font-mono text-muted">{{ log.created_at }}</td>
               <td>
                 <span class="action-tag" :class="log.action">{{ log.action }}</span>
               </td>
               <td class="font-bold">{{ log.user_name }}</td>
-              <td>#{{ log.entity_id }} ({{ log.entity_type }})</td>
+              <td>
+                {{
+                  log.entity_id !== null && log.entity_id !== undefined
+                    ? `#${log.entity_id}`
+                    : 'Bulk'
+                }}
+                ({{ log.entity_type }})
+              </td>
               <td class="details-cell">{{ log.details }}</td>
             </tr>
           </tbody>
         </table>
       </div>
+    </section>
+
+    <!-- Tab 5: Customer Reviews -->
+    <section v-else-if="activeTab === 'reviews'">
+      <AdminReviews />
     </section>
 
     <!-- Add Staff Modal -->
@@ -235,6 +413,7 @@ const auditLogs = ref([
       @close="isStaffModalOpen = false"
     >
       <form class="staff-form" @submit.prevent="handleSaveStaff">
+        <p v-if="staffModalError" class="modal-error-banner" role="alert">{{ staffModalError }}</p>
         <div class="form-group">
           <label for="staffName" class="form-label">Full Name *</label>
           <input
@@ -254,7 +433,7 @@ const auditLogs = ref([
             v-model="newStaffEmail"
             type="email"
             class="form-input"
-            placeholder="alex.staff@canteena.local"
+            placeholder="staff@canteena.local"
             required
           />
         </div>
@@ -276,8 +455,61 @@ const auditLogs = ref([
         <BaseButton variant="ghost" size="md" @click="isStaffModalOpen = false">
           Cancel
         </BaseButton>
-        <BaseButton variant="primary" size="md" @click="handleSaveStaff">
-          Create Account
+        <BaseButton variant="primary" size="md" :disabled="isSavingStaff" @click="handleSaveStaff">
+          {{ isSavingStaff ? 'Creating...' : 'Create Account' }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <!-- GCash QR Code Upload Modal -->
+    <BaseModal
+      :is-open="isQrModalOpen"
+      title="GCash Payment QR Code"
+      max-width="460px"
+      @close="closeQrModal"
+    >
+      <div class="staff-form">
+        <p class="qr-helper-text">
+          Upload or replace the GCash QR code image shown to customers during GCash checkout.
+        </p>
+
+        <p v-if="qrError" class="modal-error-banner" role="alert">{{ qrError }}</p>
+        <div v-if="qrSuccess" class="modal-success" role="status">{{ qrSuccess }}</div>
+
+        <div class="qr-preview-box">
+          <img
+            v-if="qrPreviewUrl || gcashQrUrl"
+            :src="qrPreviewUrl || gcashQrUrl"
+            alt="GCash QR Code"
+            class="qr-preview-img"
+          />
+          <div v-else class="qr-empty-state">No GCash QR code uploaded yet.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="adminGcashQrInput" class="form-label"
+            >Select QR Image (PNG, JPG, JFIF, WebP, max 5MB)</label
+          >
+          <input
+            id="adminGcashQrInput"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            class="form-input"
+            @change="handleQrFileChange"
+          />
+        </div>
+      </div>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="closeQrModal">Close</BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="!qrSelectedFile"
+          :loading="isUploadingQr"
+          @click="handleUploadGcashQr"
+        >
+          {{ isUploadingQr ? 'Uploading...' : 'Save GCash QR' }}
         </BaseButton>
       </template>
     </BaseModal>
@@ -291,53 +523,25 @@ const auditLogs = ref([
   margin: 0 auto;
 }
 
+.admin-dashboard.menu-top-compact {
+  padding-top: var(--space-4);
+}
+
 .admin-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
   gap: var(--space-4);
   border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
 }
 
 .admin-title {
   font-size: 26px;
   font-weight: 800;
   color: var(--color-text-primary);
-}
-
-.admin-sub {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.admin-tabs {
-  display: inline-flex;
-  background-color: var(--color-bg-subtle);
-  padding: 4px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
-  gap: 2px;
-}
-
-.tab-btn {
-  border: none;
-  background: transparent;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  color: var(--color-text-secondary);
-  transition: all 0.15s ease;
-}
-
-.tab-btn.active {
-  background-color: var(--color-bg-surface);
-  color: var(--color-primary-base);
-  box-shadow: var(--shadow-subtle);
 }
 
 .section-top-bar {
@@ -388,7 +592,7 @@ const auditLogs = ref([
 }
 
 .admin-table tr:hover td {
-  background-color: #FAF8F5;
+  background-color: #faf8f5;
 }
 
 .font-bold {
@@ -482,5 +686,118 @@ const auditLogs = ref([
 .form-input:focus {
   border-color: var(--color-primary-base);
   background-color: var(--color-bg-surface);
+}
+
+.modal-error-banner {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.table-empty-cell {
+  text-align: center;
+  padding: 36px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 40%,
+    #f8fafc 50%,
+    #f1f5f9 60%,
+    #e2e8f0 100%
+  );
+  background-size: 200% 100%;
+  animation: admin-shimmer 1.6s linear infinite;
+}
+
+@keyframes admin-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
+}
+
+.skel-line {
+  height: 14px;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.skel-w-sm {
+  width: 72px;
+}
+.skel-w-md {
+  width: 120px;
+}
+.skel-w-lg {
+  width: 180px;
+}
+.skel-w-xl {
+  width: 240px;
+}
+.skel-ml-auto {
+  margin-left: auto;
+}
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qr-helper-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.qr-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: var(--space-4);
+  background: var(--color-bg-subtle);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.qr-preview-img {
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.qr-empty-state {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.modal-success {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #dcfce7;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 600;
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import BaseBadge from '../common/BaseBadge.vue'
 import BaseButton from '../common/BaseButton.vue'
 
@@ -9,7 +10,30 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['advance-status', 'view-proof'])
+const emit = defineEmits(['advance-status', 'view-proof', 'void-order'])
+
+const isHoldExpired = computed(
+  () =>
+    props.order.status === 'pending' &&
+    (Boolean(props.order.is_hold_expired) || Number(props.order.hold_seconds_remaining ?? 0) <= 0),
+)
+
+const formattedHoldRemaining = computed(() => {
+  const totalSeconds = Math.max(0, Math.floor(Number(props.order.hold_seconds_remaining) || 0))
+  const mins = Math.floor(totalSeconds / 60)
+  const secs = totalSeconds % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+})
+
+const formattedOrderTime = computed(() => {
+  if (props.order.created_at_iso) {
+    const dt = new Date(props.order.created_at_iso)
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }
+  }
+  return props.order.created_at || ''
+})
 
 function handleNextStep() {
   if (props.order.status === 'pending') {
@@ -20,36 +44,31 @@ function handleNextStep() {
     emit('advance-status', { orderUuid: props.order.order_uuid, nextStatus: 'completed' })
   }
 }
+
+function handleVoidExpired() {
+  emit('void-order', props.order)
+}
 </script>
 
 <template>
-  <article class="order-queue-card">
+  <article class="order-queue-card" :class="{ 'is-expired': isHoldExpired }">
     <!-- Queue Card Header -->
     <header class="queue-card-top">
       <div class="queue-no-group">
         <span class="queue-no tabular-nums">{{ order.queue_number }}</span>
-        <time class="order-time tabular-nums">{{ order.created_at }}</time>
+        <time class="order-time tabular-nums">{{ formattedOrderTime }}</time>
       </div>
 
-      <BaseBadge
-        v-if="order.status === 'pending'"
-        variant="pending"
-        size="md"
-      >
-        Hold ({{ Math.floor(order.hold_seconds_remaining / 60) }}:{{ String(order.hold_seconds_remaining % 60).padStart(2, '0') }})
+      <BaseBadge v-if="order.status === 'pending' && isHoldExpired" variant="danger" size="md">
+        Expired
       </BaseBadge>
-      <BaseBadge
-        v-else-if="order.status === 'preparing'"
-        variant="preparing"
-        size="md"
-      >
+      <BaseBadge v-else-if="order.status === 'pending'" variant="pending" size="md">
+        Hold ({{ formattedHoldRemaining }})
+      </BaseBadge>
+      <BaseBadge v-else-if="order.status === 'preparing'" variant="preparing" size="md">
         Cooking
       </BaseBadge>
-      <BaseBadge
-        v-else-if="order.status === 'ready'"
-        variant="ready"
-        size="md"
-      >
+      <BaseBadge v-else-if="order.status === 'ready'" variant="ready" size="md">
         Ready at Counter
       </BaseBadge>
     </header>
@@ -62,11 +81,7 @@ function handleNextStep() {
 
     <!-- Items List with Highlighted Notes -->
     <div class="items-list">
-      <div
-        v-for="(item, idx) in order.items"
-        :key="idx"
-        class="order-item-line"
-      >
+      <div v-for="(item, idx) in order.items" :key="idx" class="order-item-line">
         <div class="item-name-qty">
           <span class="item-qty tabular-nums">{{ item.quantity }}x</span>
           <span class="item-name">{{ item.name }}</span>
@@ -82,31 +97,42 @@ function handleNextStep() {
       <span v-if="order.payment?.method === 'gcash'" class="payment-method-chip gcash">
         📱 GCash: {{ order.payment.status === 'verified' ? 'Verified' : 'Unverified' }}
       </span>
-      <span v-else class="payment-method-chip cash">
-        💵 Cash at Counter
-      </span>
+      <span v-else class="payment-method-chip cash"> 💵 Cash at Counter </span>
     </div>
 
     <!-- Operational Touch Actions (>= 48px height) -->
-    <div class="card-actions">
+    <div class="card-actions" :class="{ 'has-void-action': isHoldExpired }">
       <!-- Pending stage actions -->
       <template v-if="order.status === 'pending'">
+        <div class="primary-actions-row">
+          <BaseButton
+            v-if="order.payment?.method === 'gcash'"
+            variant="outline"
+            size="md"
+            class="touch-target-staff"
+            @click="$emit('view-proof', order)"
+          >
+            Inspect Proof
+          </BaseButton>
+          <BaseButton
+            variant="primary"
+            size="md"
+            class="touch-target-staff flex-1"
+            @click="handleNextStep"
+          >
+            Confirm & Cook →
+          </BaseButton>
+        </div>
+
         <BaseButton
-          v-if="order.payment?.method === 'gcash'"
-          variant="outline"
+          v-if="isHoldExpired"
+          variant="danger"
           size="md"
-          class="touch-target-staff"
-          @click="$emit('view-proof', order)"
+          block
+          class="touch-target-staff void-expired-btn"
+          @click="handleVoidExpired"
         >
-          Inspect Proof
-        </BaseButton>
-        <BaseButton
-          variant="primary"
-          size="md"
-          class="touch-target-staff flex-1"
-          @click="handleNextStep"
-        >
-          Confirm & Cook →
+          Void & Release Stock
         </BaseButton>
       </template>
 
@@ -149,11 +175,19 @@ function handleNextStep() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  transition: box-shadow 0.15s ease;
+  transition:
+    box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.order-queue-card:hover {
-  box-shadow: var(--shadow-card);
+.order-queue-card.is-expired {
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .order-queue-card:hover {
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .queue-card-top {
@@ -233,8 +267,8 @@ function handleNextStep() {
 .order-note-alert {
   font-size: 12px;
   font-weight: 700;
-  color: #B45309;
-  background-color: #FEF3C7;
+  color: #b45309;
+  background-color: #fef3c7;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   margin-top: 2px;
@@ -253,8 +287,8 @@ function handleNextStep() {
 }
 
 .payment-method-chip.gcash {
-  background-color: #EFF6FF;
-  color: #1D4ED8;
+  background-color: #eff6ff;
+  color: #1d4ed8;
 }
 
 .payment-method-chip.cash {
@@ -264,8 +298,15 @@ function handleNextStep() {
 
 .card-actions {
   display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   margin-top: var(--space-1);
+}
+
+.primary-actions-row {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
 }
 
 .flex-1 {
@@ -276,7 +317,7 @@ function handleNextStep() {
   background-color: var(--status-preparing-accent);
 }
 .ready-action-btn:hover {
-  background-color: #C2410C;
+  background-color: #c2410c;
 }
 
 .handover-action-btn {
@@ -286,4 +327,3 @@ function handleNextStep() {
   background-color: #166534;
 }
 </style>
-

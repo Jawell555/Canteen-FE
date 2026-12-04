@@ -1,5 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { ref, useId, nextTick, onMounted, onUnmounted, watch } from 'vue'
+
+let openModalCount = 0
 
 const props = defineProps({
   isOpen: {
@@ -18,19 +20,70 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 
+const dialogRef = ref(null)
+const titleId = `base-modal-title-${useId()}`
+let previouslyFocused = null
+let countedOpen = false
+
+function getFocusableElements() {
+  if (!dialogRef.value) return []
+  return Array.from(
+    dialogRef.value.querySelectorAll(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  )
+}
+
 function handleKeyDown(e) {
-  if (e.key === 'Escape' && props.isOpen) {
+  if (!props.isOpen) return
+  if (e.key === 'Escape') {
     emit('close')
+    return
+  }
+  if (e.key === 'Tab') {
+    const focusables = getFocusableElements()
+    if (focusables.length === 0) return
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
   }
 }
 
 watch(
   () => props.isOpen,
-  (val) => {
+  async (val) => {
     if (val) {
+      previouslyFocused = document.activeElement
+      if (!countedOpen) {
+        openModalCount += 1
+        countedOpen = true
+      }
       document.body.style.overflow = 'hidden'
+      await nextTick()
+      const focusables = getFocusableElements()
+      if (focusables.length > 0) {
+        focusables[0].focus()
+      } else {
+        dialogRef.value?.focus()
+      }
     } else {
-      document.body.style.overflow = ''
+      if (countedOpen) {
+        openModalCount = Math.max(0, openModalCount - 1)
+        countedOpen = false
+      }
+      if (openModalCount === 0) {
+        document.body.style.overflow = ''
+      }
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus()
+        previouslyFocused = null
+      }
     }
   },
 )
@@ -41,7 +94,13 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
-  document.body.style.overflow = ''
+  if (countedOpen) {
+    openModalCount = Math.max(0, openModalCount - 1)
+    countedOpen = false
+  }
+  if (openModalCount === 0) {
+    document.body.style.overflow = ''
+  }
 })
 </script>
 
@@ -53,11 +112,12 @@ onUnmounted(() => {
         class="modal-backdrop"
         role="dialog"
         aria-modal="true"
+        :aria-labelledby="titleId"
         @click.self="emit('close')"
       >
-        <div class="modal-dialog" :style="{ maxWidth: maxWidth }">
+        <div ref="dialogRef" tabindex="-1" class="modal-dialog" :style="{ maxWidth: maxWidth }">
           <header class="modal-header">
-            <h3 class="modal-title">{{ title }}</h3>
+            <h3 :id="titleId" class="modal-title">{{ title }}</h3>
             <button
               type="button"
               class="modal-close-btn"
@@ -129,12 +189,21 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.modal-close-btn:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+.modal-close-btn:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .modal-close-btn:hover {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 .modal-body {
@@ -157,7 +226,7 @@ onUnmounted(() => {
 /* Transitions */
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .modal-fade-enter-from,
@@ -167,7 +236,7 @@ onUnmounted(() => {
 
 .modal-fade-enter-active .modal-dialog,
 .modal-fade-leave-active .modal-dialog {
-  transition: transform 0.2s ease;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .modal-fade-enter-from .modal-dialog,
@@ -175,4 +244,3 @@ onUnmounted(() => {
   transform: scale(0.95);
 }
 </style>
-

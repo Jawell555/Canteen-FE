@@ -1,49 +1,211 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
-import { useCart } from '../composables/useCart'
+import BaseModal from '../components/common/BaseModal.vue'
+import { useCart, formatCurrency } from '../composables/useCart'
+import { useAuth } from '../composables/useAuth'
+import { api, setGuestToken } from '../services/api'
 
 const router = useRouter()
+const { user, isAuthenticated } = useAuth()
 const {
   items,
   isEmpty,
   formattedSubtotal,
+  lastCartError,
+  clearCartError,
   updateQuantity,
   removeItem,
   isHoldActive,
   formattedHoldTime,
   startHold,
+  clearCart,
+  clearHold,
+  getCheckoutItems,
 } = useCart()
+
+function getMenuQtyInCart(menuItemId) {
+  return items.value
+    .filter((i) => i.menu_item_id === menuItemId)
+    .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
+}
+
+function isAtStockLimit(item) {
+  if (item.current_stock === undefined || item.current_stock === null) return false
+  return getMenuQtyInCart(item.menu_item_id) >= Number(item.current_stock)
+}
+
+function getLineTotalFormatted(item) {
+  const cents = Math.round(Number(item.price || 0) * 100) * (Number(item.quantity) || 0)
+  return formatCurrency(cents / 100)
+}
 
 const customerName = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref('gcash')
-const gcashRef = ref('')
+const gcashQrUrl = ref(null)
+const isLoadingQr = ref(false)
+const isQrZoomOpen = ref(false)
+const proofFile = ref(null)
+const proofPreviewUrl = ref('')
 const isSubmitting = ref(false)
+const errorMessage = ref('')
+
+watch(
+  user,
+  (currentUser) => {
+    if (!currentUser) return
+    if (!customerName.value && currentUser.name) {
+      customerName.value = currentUser.name
+    }
+    if (!customerPhone.value && currentUser.phone_number) {
+      customerPhone.value = currentUser.phone_number
+    }
+  },
+  { immediate: true },
+)
+
+async function fetchGcashQr() {
+  isLoadingQr.value = true
+  try {
+    const res = await api.get('/payment/gcash-qr')
+    gcashQrUrl.value = res.data?.gcash_qr_url || null
+  } catch {
+    gcashQrUrl.value = null
+  } finally {
+    isLoadingQr.value = false
+  }
+}
+
+function handleProofFileChange(event) {
+  errorMessage.value = ''
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 10 * 1024 * 1024) {
+    errorMessage.value = 'Payment proof image must be smaller than 10 MB.'
+    return
+  }
+  if (proofPreviewUrl.value) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+  }
+  proofFile.value = file
+  proofPreviewUrl.value = URL.createObjectURL(file)
+}
+
+function clearProofFile() {
+  if (proofPreviewUrl.value) {
+    URL.revokeObjectURL(proofPreviewUrl.value)
+    proofPreviewUrl.value = ''
+  }
+  proofFile.value = null
+}
 
 onMounted(() => {
   if (!isHoldActive.value && !isEmpty.value) {
     startHold(10)
   }
+  fetchGcashQr()
 })
 
-function handlePlaceOrder() {
+async function handlePlaceOrder() {
+  errorMessage.value = ''
   if (!customerName.value.trim()) {
-    alert('Please enter your name for pickup callout.')
+    errorMessage.value = 'Please enter your name for pickup callout.'
     return
   }
-  if (paymentMethod.value === 'gcash' && !gcashRef.value.trim()) {
-    alert('Please enter your 13-digit GCash reference number.')
+  if (paymentMethod.value === 'gcash' && !proofFile.value) {
+    errorMessage.value = 'Please upload your GCash payment receipt proof.'
     return
   }
 
   isSubmitting.value = true
-  setTimeout(() => {
+
+  try {
+    const rawItems = getCheckoutItems()
+    const checkoutItems = rawItems.map((it) => ({
+      menu_item_id: it.menu_item_id || it.id,
+      quantity: it.quantity,
+      custom_notes: it.custom_notes || '',
+    }))
+
+    let requestBody
+    if (paymentMethod.value === 'gcash') {
+      const formData = new FormData()
+      formData.append('customer_name', customerName.value.trim())
+      if (customerPhone.value.trim()) {
+        formData.append('customer_phone', customerPhone.value.trim())
+      }
+      formData.append('payment_method', paymentMethod.value)
+      formData.append('proof_image', proofFile.value)
+      formData.append('items', JSON.stringify(checkoutItems))
+      requestBody = formData
+    } else {
+      requestBody = {
+        customer_name: customerName.value.trim(),
+        customer_phone: customerPhone.value.trim() || null,
+        payment_method: paymentMethod.value,
+        items: checkoutItems,
+      }
+    }
+
+    const response = await api.post('/orders/checkout', requestBody)
+    const orderData = response.data?.order || response.data
+    const orderUuid = response.data?.order_uuid || orderData?.uuid || orderData?.id
+    const queueNumber = response.data?.queue_number || orderData?.formatted_queue_number || '#001'
+    if (response.data?.guest_token) {
+      setGuestToken(response.data.guest_token)
+    }
+
+    // Save to user's local order history and last active order
+    localStorage.setItem('canteena_last_order', orderUuid)
+    try {
+      const history = JSON.parse(localStorage.getItem('canteena_order_history') || '[]')
+      history.unshift({
+        order_uuid: orderUuid,
+        queue_number: queueNumber,
+        date:
+          new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }) +
+          ' • ' +
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        status: orderData?.status || 'pending',
+        total: Number(orderData?.total_amount || 0),
+        payment_method: paymentMethod.value === 'gcash' ? 'GCash' : 'Cash at Counter',
+        has_feedback: false,
+        items: rawItems.map((it) => ({
+          id: it.menu_item_id || it.id,
+          name: it.name,
+          price: it.price,
+          quantity: it.quantity,
+          custom_notes: it.custom_notes || '',
+        })),
+      })
+      localStorage.setItem('canteena_order_history', JSON.stringify(history.slice(0, 25)))
+    } catch {
+      // Ignore local storage quota errors
+    }
+
+    await clearCart({ syncServer: false })
+    clearHold()
+
+    router.push(`/orders/${orderUuid}`)
+  } catch (err) {
+    const fieldMsgs = err?.errors ? Object.values(err.errors).flat().filter(Boolean) : []
+    errorMessage.value =
+      fieldMsgs.length > 0
+        ? fieldMsgs.join(' ')
+        : err.message || 'Checkout failed. Please try again.'
+    if (err?.status === 409) {
+      api.get('/menu/items', { skipDedup: true }).catch(() => {})
+    }
+  } finally {
     isSubmitting.value = false
-    router.push('/orders/42')
-  }, 600)
+  }
 }
 </script>
 
@@ -66,62 +228,128 @@ function handlePlaceOrder() {
       <div v-else>
         <!-- 10-Minute Reservation Alert banner -->
         <BaseAlert variant="warning" title="10-Minute Stock Reservation Active">
-          Your items are temporarily reserved for <strong class="tabular-nums">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
+          Your items are temporarily reserved for
+          <strong class="tabular-nums">{{ formattedHoldTime }}</strong
+          >. Please finalize your checkout before the timer expires to secure your meal.
+        </BaseAlert>
+
+        <BaseAlert
+          v-if="errorMessage || lastCartError"
+          variant="danger"
+          class="mt-4 mb-4"
+          :dismissible="true"
+          @dismiss="
+            () => {
+              errorMessage = ''
+              clearCartError()
+            }
+          "
+        >
+          {{ errorMessage || lastCartError }}
         </BaseAlert>
 
         <form class="checkout-grid" @submit.prevent="handlePlaceOrder">
           <section class="checkout-form-card">
-            <h2 class="section-title">Customer Details</h2>
+            <div class="section-header-row">
+              <h2 class="section-title">Customer Details</h2>
+              <span v-if="isAuthenticated && user" class="autofill-pill">
+                ✓ Auto-filled from account
+              </span>
+            </div>
+
+            <div v-if="!isAuthenticated || !user" class="guest-checkout-note">
+              <strong class="guest-note-title">Guest Checkout</strong>
+              <p class="guest-note-text">
+                Please enter your name so we can identify your order. Providing a contact number is
+                optional.
+              </p>
+            </div>
+
             <div class="form-group">
-              <label for="customerName" class="form-label">Full Name / Order Tag *</label>
+              <label for="customerName" class="form-label">Full Name *</label>
               <input
                 id="customerName"
                 v-model="customerName"
                 type="text"
+                autocomplete="name"
                 class="form-input"
-                placeholder="e.g., Juan Dela Cruz"
+                placeholder="Enter your full name"
                 required
               />
             </div>
 
             <div class="form-group mt-4">
-              <label for="customerPhone" class="form-label">Mobile Number (Optional)</label>
+              <label for="customerPhone" class="form-label">Contact Number (Optional)</label>
               <input
                 id="customerPhone"
                 v-model="customerPhone"
                 type="tel"
+                autocomplete="tel"
+                inputmode="tel"
                 class="form-input"
-                placeholder="e.g., 09171234567"
+                placeholder="Enter your contact number (optional)"
               />
             </div>
 
             <h2 class="section-title mt-6">Payment Method</h2>
             <div class="payment-options">
               <label class="payment-card" :class="{ active: paymentMethod === 'gcash' }">
-                <input
-                  v-model="paymentMethod"
-                  type="radio"
-                  name="paymentMethod"
-                  value="gcash"
-                />
+                <input v-model="paymentMethod" type="radio" name="paymentMethod" value="gcash" />
                 <div class="payment-info">
                   <span class="payment-title">GCash / E-Wallet</span>
-                  <span class="payment-sub">Scan QR code, submit reference number and screenshot proof</span>
+                  <span class="payment-sub"
+                    >Scan QR code and upload your payment receipt proof</span
+                  >
                 </div>
               </label>
 
-              <!-- GCash Fields -->
+              <!-- GCash QR & Receipt Proof Upload -->
               <div v-if="paymentMethod === 'gcash'" class="gcash-fields">
+                <div class="gcash-qr-section">
+                  <div class="gcash-qr-header">
+                    <span class="form-label">Scan Canteen GCash QR Code</span>
+                    <button
+                      v-if="gcashQrUrl"
+                      type="button"
+                      class="qr-enlarge-btn"
+                      @click="isQrZoomOpen = true"
+                    >
+                      🔍 Enlarge QR
+                    </button>
+                  </div>
+                  <div v-if="isLoadingQr" class="gcash-qr-placeholder">Loading GCash QR...</div>
+                  <div
+                    v-else-if="gcashQrUrl"
+                    class="gcash-qr-frame is-clickable"
+                    title="Click to enlarge QR code"
+                    @click="isQrZoomOpen = true"
+                  >
+                    <img :src="gcashQrUrl" alt="Canteen GCash QR Code" class="gcash-qr-img" />
+                  </div>
+                  <div v-else class="gcash-qr-placeholder">
+                    No GCash QR code has been uploaded yet. Please ask staff or pay cash at counter.
+                  </div>
+                </div>
+
                 <div class="form-group">
-                  <label for="gcashRef" class="form-label">GCash Reference Number *</label>
+                  <label for="gcashProof" class="form-label">Upload GCash Receipt Proof *</label>
                   <input
-                    id="gcashRef"
-                    v-model="gcashRef"
-                    type="text"
-                    class="form-input tabular-nums"
-                    placeholder="e.g., 902148192031"
-                    required
+                    id="gcashProof"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    class="form-input"
+                    @change="handleProofFileChange"
                   />
+                  <div v-if="proofPreviewUrl" class="proof-preview-wrap">
+                    <img
+                      :src="proofPreviewUrl"
+                      alt="Selected GCash receipt proof"
+                      class="proof-preview-img"
+                    />
+                    <button type="button" class="proof-remove-btn" @click="clearProofFile">
+                      Remove
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -134,7 +362,9 @@ function handlePlaceOrder() {
                 />
                 <div class="payment-info">
                   <span class="payment-title">Pay Cash at Counter</span>
-                  <span class="payment-sub">Pay physical currency at the canteen counter upon queue call</span>
+                  <span class="payment-sub"
+                    >Pay physical currency at the canteen counter upon queue call</span
+                  >
                 </div>
               </label>
             </div>
@@ -161,12 +391,15 @@ function handlePlaceOrder() {
                     <button
                       type="button"
                       class="qty-btn"
+                      :disabled="isAtStockLimit(item)"
                       @click="updateQuantity(item.id, item.quantity + 1)"
                     >
                       +
                     </button>
                   </div>
-                  <span class="item-line-total tabular-nums">₱{{ (item.price * item.quantity).toFixed(2) }}</span>
+                  <span class="item-line-total tabular-nums">{{
+                    getLineTotalFormatted(item)
+                  }}</span>
                   <button
                     type="button"
                     class="remove-btn"
@@ -200,6 +433,25 @@ function handlePlaceOrder() {
         </form>
       </div>
     </div>
+
+    <BaseModal
+      :is-open="isQrZoomOpen"
+      title="Scan GCash QR Code"
+      max-width="540px"
+      @close="isQrZoomOpen = false"
+    >
+      <div class="qr-zoom-body">
+        <img
+          v-if="gcashQrUrl"
+          :src="gcashQrUrl"
+          alt="Enlarged Canteen GCash QR Code"
+          class="qr-zoom-img"
+        />
+      </div>
+      <template #footer>
+        <BaseButton variant="primary" size="md" @click="isQrZoomOpen = false">Done</BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -259,6 +511,52 @@ function handlePlaceOrder() {
   box-shadow: var(--shadow-subtle);
 }
 
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.section-header-row .section-title {
+  margin-bottom: 0;
+}
+
+.autofill-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-ready-text);
+  background-color: var(--status-ready-bg);
+  border: 1px solid rgba(21, 128, 61, 0.2);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+}
+
+.guest-checkout-note {
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: var(--space-4);
+}
+
+.guest-note-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.guest-note-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
 .section-title {
   font-size: 17px;
   font-weight: 700;
@@ -290,7 +588,7 @@ function handlePlaceOrder() {
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 15px;
+  font-size: 16px;
   outline: none;
   background-color: var(--color-bg-subtle);
   transition: border-color 0.15s ease;
@@ -397,6 +695,11 @@ function handlePlaceOrder() {
   font-size: 14px;
 }
 
+.qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .qty-val {
   padding: 0 4px;
   font-weight: 600;
@@ -436,6 +739,111 @@ function handlePlaceOrder() {
 .total-price {
   font-size: 22px;
   color: var(--color-primary-base);
+}
+
+.gcash-qr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+}
+
+.gcash-qr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qr-enlarge-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-base);
+  cursor: pointer;
+}
+
+.qr-enlarge-btn:hover {
+  background: var(--color-primary-subtle);
+}
+
+.gcash-qr-frame {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  background-color: #ffffff;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.gcash-qr-frame.is-clickable {
+  cursor: zoom-in;
+}
+
+.gcash-qr-img {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.qr-zoom-body {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2);
+  background: #ffffff;
+  border-radius: var(--radius-md);
+}
+
+.qr-zoom-img {
+  width: 100%;
+  max-width: 480px;
+  max-height: 75vh;
+  object-fit: contain;
+}
+
+.gcash-qr-placeholder {
+  padding: var(--space-4);
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.proof-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.proof-preview-img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.proof-remove-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--status-danger-accent);
+  cursor: pointer;
 }
 
 @media (max-width: 768px) {

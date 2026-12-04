@@ -99,4 +99,3 @@ defineEmits(['dismiss'])
   color: var(--status-danger-text);
 }
 </style>
-

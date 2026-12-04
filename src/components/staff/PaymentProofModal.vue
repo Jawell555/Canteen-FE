@@ -58,16 +58,10 @@ function handleConfirmReject() {
         </div>
         <div class="text-right">
           <span class="strip-label">Amount to Collect</span>
-          <span class="strip-val amount-val tabular-nums">₱{{ Number(order.total_amount).toFixed(2) }}</span>
+          <span class="strip-val amount-val tabular-nums"
+            >₱{{ Number(order.total_amount).toFixed(2) }}</span
+          >
         </div>
-      </div>
-
-      <!-- GCash Reference Number Box -->
-      <div class="ref-box">
-        <span class="ref-label">Submitted GCash Reference No.</span>
-        <span class="ref-number tabular-nums">
-          {{ order.payment?.reference_number || 'No Reference Provided' }}
-        </span>
       </div>
 
       <!-- Proof Screenshot Display -->
@@ -101,16 +95,31 @@ function handleConfirmReject() {
 
     <template #footer>
       <div v-if="isRejecting" class="action-footer-group">
-        <BaseButton variant="ghost" size="md" class="touch-target-staff" @click="isRejecting = false">
+        <BaseButton
+          variant="ghost"
+          size="md"
+          class="touch-target-staff"
+          @click="isRejecting = false"
+        >
           Cancel
         </BaseButton>
-        <BaseButton variant="danger" size="md" class="touch-target-staff" @click="handleConfirmReject">
+        <BaseButton
+          variant="danger"
+          size="md"
+          class="touch-target-staff"
+          @click="handleConfirmReject"
+        >
           Confirm Rejection
         </BaseButton>
       </div>
 
       <div v-else class="action-footer-group">
-        <BaseButton variant="outline" size="md" class="touch-target-staff" @click="handleStartReject">
+        <BaseButton
+          variant="outline"
+          size="md"
+          class="touch-target-staff"
+          @click="handleStartReject"
+        >
           Reject Payment
         </BaseButton>
         <BaseButton variant="primary" size="md" class="touch-target-staff" @click="handleVerify">
@@ -163,8 +172,8 @@ function handleConfirmReject() {
 }
 
 .ref-box {
-  background-color: #FEF3C7;
-  border: 1px solid #FCD34D;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
   text-align: center;
@@ -175,13 +184,13 @@ function handleConfirmReject() {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #92400E;
+  color: #92400e;
 }
 
 .ref-number {
   font-size: 20px;
   font-weight: 900;
-  color: #78350F;
+  color: #78350f;
   letter-spacing: 0.08em;
 }
 
@@ -244,4 +253,3 @@ function handleConfirmReject() {
   justify-content: flex-end;
 }
 </style>
-

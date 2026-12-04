@@ -1,21 +1,124 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import BaseButton from '../components/common/BaseButton.vue'
+import BaseAlert from '../components/common/BaseAlert.vue'
+import PasswordInput from '../components/common/PasswordInput.vue'
+import { useAuth } from '../composables/useAuth'
+
+const props = defineProps({
+  portal: {
+    type: String,
+    default: 'admin',
+  },
+})
+
+const router = useRouter()
+const { login, logout, isLoading, isAuthenticated, user } = useAuth()
 
 const email = ref('')
 const password = ref('')
+const errorMessage = ref('')
+
+const isStaffPortal = computed(() => props.portal === 'staff')
+
+const portalConfig = computed(() => {
+  if (isStaffPortal.value) {
+    return {
+      icon: '👨‍🍳',
+      title: 'Staff Login',
+      sub: 'Sign in to access kitchen queue and order fulfillment',
+      placeholder: 'staff@canteen.local',
+    }
+  }
+  return {
+    icon: '⚙️',
+    title: 'Administrator Login',
+    sub: 'Sign in to access canteen management and sales reporting',
+    placeholder: 'admin@canteen.local',
+  }
+})
+
+function checkExistingSession() {
+  if (!isAuthenticated.value) return
+  const currentRole = user.value?.role
+  if (isStaffPortal.value) {
+    if (currentRole === 'admin') {
+      errorMessage.value =
+        'This is an Administrator account. Please log in through the Admin Portal.'
+    } else if (currentRole !== 'staff') {
+      errorMessage.value = 'Access restricted. Customer accounts cannot access the Staff Portal.'
+    }
+  } else {
+    if (currentRole === 'staff') {
+      errorMessage.value = 'This is a Staff account. Please log in through the Staff Portal.'
+    } else if (currentRole !== 'admin') {
+      errorMessage.value = 'Access restricted. Customer accounts cannot access the Admin Portal.'
+    }
+  }
+}
+
+onMounted(() => {
+  checkExistingSession()
+})
+
+async function handleLogin() {
+  errorMessage.value = ''
+  try {
+    const data = await login({
+      email: email.value.trim(),
+      password: password.value,
+    })
+
+    const role = data?.user?.role
+    if (isStaffPortal.value) {
+      if (role === 'staff') {
+        router.push('/staff')
+      } else if (role === 'admin') {
+        await logout({ clearCartOnLogout: false })
+        errorMessage.value =
+          'This is an Administrator account. Please log in through the Admin Portal.'
+      } else {
+        await logout({ clearCartOnLogout: false })
+        errorMessage.value = 'Access restricted. Customer accounts cannot access the Staff Portal.'
+      }
+    } else {
+      if (role === 'admin') {
+        router.push('/admin')
+      } else if (role === 'staff') {
+        await logout({ clearCartOnLogout: false })
+        errorMessage.value = 'This is a Staff account. Please log in through the Staff Portal.'
+      } else {
+        await logout({ clearCartOnLogout: false })
+        errorMessage.value = 'Access restricted. Customer accounts cannot access the Admin Portal.'
+      }
+    }
+  } catch (err) {
+    errorMessage.value = err.message || 'Invalid email or password.'
+  }
+}
 </script>
 
 <template>
   <div class="login-view">
     <div class="login-card">
       <div class="login-header">
-        <span class="login-icon" aria-hidden="true">🔐</span>
-        <h1 class="login-title">Staff & Admin Login</h1>
-        <p class="login-sub">Sign in to access kitchen queue or canteen management</p>
+        <span class="login-icon" aria-hidden="true">{{ portalConfig.icon }}</span>
+        <h1 class="login-title">{{ portalConfig.title }}</h1>
+        <p class="login-sub">{{ portalConfig.sub }}</p>
       </div>
 
-      <form class="login-form" @submit.prevent>
+      <BaseAlert
+        v-if="errorMessage"
+        variant="danger"
+        class="mb-4"
+        :dismissible="true"
+        @dismiss="errorMessage = ''"
+      >
+        {{ errorMessage }}
+      </BaseAlert>
+
+      <form class="login-form" @submit.prevent="handleLogin">
         <div class="form-group">
           <label for="loginEmail" class="form-label">Email Address</label>
           <input
@@ -23,25 +126,32 @@ const password = ref('')
             v-model="email"
             type="email"
             class="form-input"
-            placeholder="staff@canteena.local"
+            :placeholder="portalConfig.placeholder"
             required
+            @input="errorMessage = ''"
           />
         </div>
 
         <div class="form-group">
           <label for="loginPassword" class="form-label">Password</label>
-          <input
+          <PasswordInput
             id="loginPassword"
             v-model="password"
-            type="password"
-            class="form-input"
             placeholder="••••••••"
             required
+            @input="errorMessage = ''"
           />
         </div>
 
-        <BaseButton variant="primary" block size="lg" type="submit" class="mt-4">
-          Sign In
+        <BaseButton
+          variant="primary"
+          block
+          size="lg"
+          type="submit"
+          class="mt-4"
+          :loading="isLoading"
+        >
+          {{ isLoading ? 'Signing In...' : 'Sign In' }}
         </BaseButton>
       </form>
     </div>
@@ -123,8 +233,11 @@ const password = ref('')
   background-color: var(--color-bg-surface);
 }
 
+.mb-4 {
+  margin-bottom: var(--space-4);
+}
+
 .mt-4 {
   margin-top: var(--space-4);
 }
 </style>
-

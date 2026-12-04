@@ -1,11 +1,22 @@
 import { ref, computed } from 'vue'
 import { api, ApiError } from '../services/api'
+import { useCart } from './useCart'
 
 // Shared module-level reactive state
 const user = ref(JSON.parse(localStorage.getItem('canteena_user') || 'null'))
 const token = ref(localStorage.getItem('canteena_token') || null)
 const isLoading = ref(false)
 const error = ref(null)
+const isLoginModalOpen = ref(false)
+const isRegisterModalOpen = ref(false)
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('canteena:auth-expired', () => {
+    user.value = null
+    token.value = null
+    error.value = 'Your session has expired. Please sign in again.'
+  })
+}
 
 export function useAuth() {
   const isAuthenticated = computed(() => !!token.value)
@@ -13,6 +24,24 @@ export function useAuth() {
   const isCustomer = computed(() => user.value?.role === 'customer')
   const isStaff = computed(() => ['staff', 'admin'].includes(user.value?.role))
   const isAdmin = computed(() => user.value?.role === 'admin')
+
+  function openLoginModal() {
+    isRegisterModalOpen.value = false
+    isLoginModalOpen.value = true
+  }
+
+  function closeLoginModal() {
+    isLoginModalOpen.value = false
+  }
+
+  function openRegisterModal() {
+    isLoginModalOpen.value = false
+    isRegisterModalOpen.value = true
+  }
+
+  function closeRegisterModal() {
+    isRegisterModalOpen.value = false
+  }
 
   /**
    * Set user session in state and localStorage
@@ -32,6 +61,13 @@ export function useAuth() {
     } else {
       localStorage.removeItem('canteena_user')
     }
+
+    const { syncCartOnLogin, resetToGuestCart } = useCart()
+    if (userData?.role === 'customer' && tokenString) {
+      syncCartOnLogin()
+    } else if (!userData) {
+      resetToGuestCart()
+    }
   }
 
   /**
@@ -48,6 +84,24 @@ export function useAuth() {
       return response.data
     } catch (err) {
       error.value = err.message || 'Login failed'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
+   * Send a 6-digit email OTP before completing customer registration
+   */
+  async function sendRegistrationOtp(registrationData) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/register/send-otp', registrationData)
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to send verification code'
       throw err
     } finally {
       isLoading.value = false
@@ -78,7 +132,7 @@ export function useAuth() {
   /**
    * Sign out and clear active session
    */
-  async function logout() {
+  async function logout({ clearCartOnLogout = true } = {}) {
     isLoading.value = true
     try {
       if (token.value) {
@@ -88,6 +142,61 @@ export function useAuth() {
       }
     } finally {
       setSession(null, null)
+      if (clearCartOnLogout) {
+        localStorage.removeItem('canteena_last_order')
+        localStorage.removeItem('canteena_order_history')
+      }
+      isLoading.value = false
+    }
+  }
+
+  function updateUser(userData) {
+    user.value = userData
+
+    if (userData) {
+      localStorage.setItem('canteena_user', JSON.stringify(userData))
+    } else {
+      localStorage.removeItem('canteena_user')
+    }
+  }
+
+  /**
+   * Send a password reset confirmation link to the user's email
+   */
+  async function forgotPassword(email) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/forgot-password', { email })
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to send password reset email'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
+   * Reset password using the emailed confirmation token
+   */
+  async function resetPassword({ token: resetToken, email, password, password_confirmation }) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await api.post('/auth/reset-password', {
+        token: resetToken,
+        email,
+        password,
+        password_confirmation,
+      })
+      return response.data
+    } catch (err) {
+      error.value = err.message || 'Failed to reset password'
+      throw err
+    } finally {
       isLoading.value = false
     }
   }
@@ -101,8 +210,7 @@ export function useAuth() {
     isLoading.value = true
     try {
       const response = await api.get('/auth/me')
-      user.value = response.data.user || response.data
-      localStorage.setItem('canteena_user', JSON.stringify(user.value))
+      updateUser(response.data.user || response.data)
       return user.value
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -119,18 +227,27 @@ export function useAuth() {
     token,
     isLoading,
     error,
+    isLoginModalOpen,
+    isRegisterModalOpen,
     isAuthenticated,
     role,
     isCustomer,
     isStaff,
     isAdmin,
+    openLoginModal,
+    closeLoginModal,
+    openRegisterModal,
+    closeRegisterModal,
     login,
+    sendRegistrationOtp,
     register,
+    forgotPassword,
+    resetPassword,
     logout,
     fetchUser,
+    updateUser,
     setSession,
   }
 }
 
 export default useAuth
-
