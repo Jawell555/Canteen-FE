@@ -86,7 +86,9 @@ function getOrderStatusMeta(status) {
 function getLiveItemStock(item) {
   const menuId = item.menu_item_id || item.id
   const live = liveMenuMap.value.get(menuId)
-  const rawStock = live ? (live.stock ?? live.current_stock ?? 0) : (item.current_stock ?? item.stock ?? 0)
+  const rawStock = live
+    ? (live.stock ?? live.current_stock ?? 0)
+    : (item.current_stock ?? item.stock ?? 0)
   const stock = Number(rawStock)
   const isSoldOut = live
     ? Boolean(live.is_sold_out || live.isSoldOut || stock <= 0)
@@ -274,7 +276,11 @@ async function handleReorder(order) {
   }
 
   if (addedUnits === 0) {
-    showToast(`Sorry, all items in ${order.queue_number} are currently out of stock.`, 'warning', 3200)
+    showToast(
+      `Sorry, all items in ${order.queue_number} are currently out of stock.`,
+      'warning',
+      3200,
+    )
     return
   }
 
@@ -286,7 +292,11 @@ async function handleReorder(order) {
     const notes = []
     if (skippedItems.length > 0) notes.push(`Out of stock: ${skippedItems.join(', ')}`)
     if (cappedItems.length > 0) notes.push(`Adjusted stock: ${cappedItems.join(', ')}`)
-    showToast(`Added available items from ${order.queue_number}. ${notes.join(' • ')}`, 'warning', 3500)
+    showToast(
+      `Added available items from ${order.queue_number}. ${notes.join(' • ')}`,
+      'warning',
+      3500,
+    )
   } else {
     showToast(`Added items from ${order.queue_number} to your cart!`, 'success', 1500)
   }
@@ -349,10 +359,7 @@ const formattedOrderForReceipt = computed(() => {
         : new Date().toLocaleString()),
     customerName: o.customer_name || user.value?.name || 'Customer',
     paymentMethod: isGcash ? 'gcash' : 'cash',
-    referenceNumber:
-      o.payment?.reference_number ||
-      o.referenceNumber ||
-      (isGcash ? '902148192031' : ''),
+    referenceNumber: o.payment?.reference_number || o.referenceNumber || '',
     total: Number(o.total || o.total_amount || 0),
     items: (o.items || []).map((it) => ({
       name: it.name,
@@ -368,18 +375,7 @@ function openFeedbackModal(order) {
   isFeedbackModalOpen.value = true
 }
 
-async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
-  try {
-    await api.post('/feedback', {
-      order_id: orderUuid,
-      rating,
-      comments,
-      user_id: user.value?.id,
-    })
-  } catch (err) {
-    console.error('Failed to submit feedback to server:', err)
-  }
-
+function handleFeedbackSubmitted({ orderUuid }) {
   const o = pastOrders.value.find((x) => x.order_uuid === orderUuid)
   if (o) {
     o.has_feedback = true
@@ -402,103 +398,106 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   <div class="profile-view">
     <!-- Profile Card Header -->
     <!-- Profile Card Header -->
-<header class="profile-header-card">
-  <div class="avatar-circle" aria-hidden="true">
-    <img
-      v-if="user?.profile_photo_url"
-      :src="user.profile_photo_url"
-      :alt="`${user?.name || 'User'} profile photo`"
-      class="avatar-photo"
-    />
-    <template v-else>👤</template>
-  </div>
-
-  <div class="profile-info">
-    <h1 class="profile-name">
-      {{ user?.name || 'User' }}
-    </h1>
-
-    <div class="profile-meta-stack">
-      <span
-        class="role-badge"
-        :class="user?.role"
-      >
-        {{ roleLabel }}
-      </span>
-
-      <p class="profile-sub profile-email-row">
-        <svg class="email-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2" y="4" width="20" height="16" rx="2" />
-          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-        </svg>
-        <span>{{ user?.email || 'No email available' }}</span>
-      </p>
-    </div>
-  </div>
-
-  <!-- Customer-only order statistics -->
-  <div v-if="isCustomer" class="profile-stat-box">
-    <span class="stat-number tabular-nums">
-      {{ completedOrdersCount }}
-    </span>
-    <span class="stat-label">Orders Completed</span>
-  </div>
-</header>
-
-<!-- General Information for Staff and Admin -->
-<section v-if="isAuthenticated && !isCustomer" class="general-info-section">
-
-  <div class="section-heading">
-    <h2>General Information</h2>
-    <p>Your account details and system role</p>
-  </div>
-
-  <div class="general-info-card">
-
-    <div class="info-row">
-      <div class="info-icon">👤</div>
-      <div class="info-content">
-        <span class="info-label">Full Name</span>
-        <strong>{{ user?.name || 'Not available' }}</strong>
+    <header class="profile-header-card">
+      <div class="avatar-circle" aria-hidden="true">
+        <img
+          v-if="user?.profile_photo_url"
+          :src="user.profile_photo_url"
+          :alt="`${user?.name || 'User'} profile photo`"
+          class="avatar-photo"
+        />
+        <template v-else>👤</template>
       </div>
-    </div>
 
-    <div class="info-row">
-      <div class="info-icon">✉️</div>
-      <div class="info-content">
-        <span class="info-label">Email Address</span>
-        <strong>{{ user?.email || 'Not available' }}</strong>
+      <div class="profile-info">
+        <h1 class="profile-name">
+          {{ user?.name || 'User' }}
+        </h1>
+
+        <div class="profile-meta-stack">
+          <span class="role-badge" :class="user?.role">
+            {{ roleLabel }}
+          </span>
+
+          <p class="profile-sub profile-email-row">
+            <svg
+              class="email-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+            <span>{{ user?.email || 'No email available' }}</span>
+          </p>
+        </div>
       </div>
-    </div>
 
-    <div class="info-row">
-      <div class="info-icon">🛡️</div>
-      <div class="info-content">
-        <span class="info-label">Account Role</span>
-        <strong>{{ roleLabel }}</strong>
+      <!-- Customer-only order statistics -->
+      <div v-if="isCustomer" class="profile-stat-box">
+        <span class="stat-number tabular-nums">
+          {{ completedOrdersCount }}
+        </span>
+        <span class="stat-label">Orders Completed</span>
       </div>
-    </div>
+    </header>
 
-    <div class="info-row">
-      <div class="info-icon">📱</div>
-      <div class="info-content">
-        <span class="info-label">Phone Number</span>
-        <strong>{{ user?.phone_number || 'Not provided' }}</strong>
+    <!-- General Information for Staff and Admin -->
+    <section v-if="isAuthenticated && !isCustomer" class="general-info-section">
+      <div class="section-heading">
+        <h2>General Information</h2>
+        <p>Your account details and system role</p>
       </div>
-    </div>
 
-    <div class="info-row">
-      <div class="info-icon">🏢</div>
-      <div class="info-content">
-        <span class="info-label">Account Type</span>
-        <strong>
-          {{ isAdmin ? 'System Administrator' : 'Canteen Staff Account' }}
-        </strong>
+      <div class="general-info-card">
+        <div class="info-row">
+          <div class="info-icon">👤</div>
+          <div class="info-content">
+            <span class="info-label">Full Name</span>
+            <strong>{{ user?.name || 'Not available' }}</strong>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon">✉️</div>
+          <div class="info-content">
+            <span class="info-label">Email Address</span>
+            <strong>{{ user?.email || 'Not available' }}</strong>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon">🛡️</div>
+          <div class="info-content">
+            <span class="info-label">Account Role</span>
+            <strong>{{ roleLabel }}</strong>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon">📱</div>
+          <div class="info-content">
+            <span class="info-label">Phone Number</span>
+            <strong>{{ user?.phone_number || 'Not provided' }}</strong>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon">🏢</div>
+          <div class="info-content">
+            <span class="info-label">Account Type</span>
+            <strong>
+              {{ isAdmin ? 'System Administrator' : 'Canteen Staff Account' }}
+            </strong>
+          </div>
+        </div>
       </div>
-    </div>
-
-  </div>
-</section>
+    </section>
 
     <template v-if="isCustomer">
       <!-- Notification Toast -->
@@ -515,11 +514,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
       </Transition>
 
       <!-- Tabs Navigation -->
-      <nav
-        class="profile-tabs"
-        role="tablist"
-        aria-label="Customer Profile Navigation"
-      >
+      <nav class="profile-tabs" role="tablist" aria-label="Customer Profile Navigation">
         <button
           type="button"
           role="tab"
@@ -544,7 +539,12 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 
       <!-- Section A: Order History -->
       <section v-if="activeTab === 'history'" class="tab-content">
-        <div v-if="isLoadingProfile" class="orders-list" aria-busy="true" aria-label="Loading order history">
+        <div
+          v-if="isLoadingProfile"
+          class="orders-list"
+          aria-busy="true"
+          aria-label="Loading order history"
+        >
           <div v-for="n in 3" :key="'hist-skel-' + n" class="order-history-card">
             <div class="order-card-header">
               <div class="skel-row-inline">
@@ -570,18 +570,16 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
         <div v-else-if="pastOrders.length === 0" class="empty-favorites-box">
           <span class="empty-fav-icon" aria-hidden="true">🧾</span>
           <h3 class="empty-fav-title">No Orders Yet</h3>
-          <p class="empty-fav-sub">Your canteen orders will appear here once you place an order while signed in.</p>
+          <p class="empty-fav-sub">
+            Your canteen orders will appear here once you place an order while signed in.
+          </p>
           <BaseButton variant="primary" size="md" @click="router.push('/')">
             Browse Today's Menu
           </BaseButton>
         </div>
 
         <div v-else class="orders-list">
-          <article
-            v-for="order in pastOrders"
-            :key="order.order_uuid"
-            class="order-history-card"
-          >
+          <article v-for="order in pastOrders" :key="order.order_uuid" class="order-history-card">
             <header class="order-card-header">
               <div>
                 <span class="order-queue-badge tabular-nums">{{ order.queue_number }}</span>
@@ -593,17 +591,10 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
             </header>
 
             <div class="order-items-summary">
-              <div
-                v-for="(item, idx) in order.items"
-                :key="idx"
-                class="item-line"
-              >
+              <div v-for="(item, idx) in order.items" :key="idx" class="item-line">
                 <span>{{ item.quantity }}x {{ item.name }}</span>
                 <span v-if="item.custom_notes" class="item-note">({{ item.custom_notes }})</span>
-                <span
-                  v-if="getLiveItemStock(item).remaining <= 0"
-                  class="item-stock-tag sold-out"
-                >
+                <span v-if="getLiveItemStock(item).remaining <= 0" class="item-stock-tag sold-out">
                   Unavailable
                 </span>
                 <span
@@ -623,11 +614,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
               </div>
 
               <div class="card-action-btns">
-                <BaseButton
-                  variant="outline"
-                  size="sm"
-                  @click="openReceiptModal(order)"
-                >
+                <BaseButton variant="outline" size="sm" @click="openReceiptModal(order)">
                   🧾 Receipt
                 </BaseButton>
 
@@ -659,7 +646,12 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 
       <!-- Section B: Favorites -->
       <section v-else-if="activeTab === 'favorites'" class="tab-content">
-        <div v-if="isLoadingProfile" class="favorites-grid" aria-busy="true" aria-label="Loading favorite meals">
+        <div
+          v-if="isLoadingProfile"
+          class="favorites-grid"
+          aria-busy="true"
+          aria-label="Loading favorite meals"
+        >
           <div v-for="n in 4" :key="'fav-skel-' + n" class="favorite-card">
             <div class="fav-top-row">
               <div class="skel-line skel-emoji shimmer"></div>
@@ -677,7 +669,10 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
         <div v-else-if="favoriteItems.length === 0" class="empty-favorites-box">
           <span class="empty-fav-icon" aria-hidden="true">❤️</span>
           <h3 class="empty-fav-title">No Favorite Meals Yet</h3>
-          <p class="empty-fav-sub">Heart your favorite canteen dishes on the menu to quickly find and order them here anytime!</p>
+          <p class="empty-fav-sub">
+            Heart your favorite canteen dishes on the menu to quickly find and order them here
+            anytime!
+          </p>
           <BaseButton variant="primary" size="md" @click="router.push('/')">
             Explore Menu
           </BaseButton>
@@ -709,25 +704,19 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
                 />
                 <span v-else class="fav-emoji" aria-hidden="true">{{ fav.emoji || '🍽️' }}</span>
               </div>
-              <BaseBadge
-                v-if="getLiveItemStock(fav).isSoldOut"
-                variant="danger"
-                size="sm"
-              >
+              <BaseBadge v-if="getLiveItemStock(fav).isSoldOut" variant="danger" size="sm">
                 Unavailable
               </BaseBadge>
-              <BaseBadge
-                v-else
-                variant="ready"
-                size="sm"
-              >
+              <BaseBadge v-else variant="ready" size="sm">
                 {{ getLiveItemStock(fav).remaining }} left
               </BaseBadge>
             </div>
             <div class="fav-info">
               <h3 class="fav-name">{{ fav.name }}</h3>
               <p class="fav-desc">{{ fav.desc }}</p>
-              <span class="fav-price tabular-nums">₱{{ getLiveItemStock(fav).price.toFixed(2) }}</span>
+              <span class="fav-price tabular-nums"
+                >₱{{ getLiveItemStock(fav).price.toFixed(2) }}</span
+              >
             </div>
             <BaseButton
               variant="primary"
@@ -764,10 +753,7 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
       max-width="480px"
       @close="isReceiptModalOpen = false"
     >
-      <ReceiptView
-        v-if="formattedOrderForReceipt"
-        :order="formattedOrderForReceipt"
-      />
+      <ReceiptView v-if="formattedOrderForReceipt" :order="formattedOrderForReceipt" />
     </BaseModal>
   </div>
 </template>
@@ -1011,7 +997,10 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   font-weight: 600;
   cursor: pointer;
   color: var(--color-text-secondary);
-  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), color 180ms ease, transform 120ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 180ms ease,
+    transform 120ms ease;
   touch-action: manipulation;
   user-select: none;
 }
@@ -1283,18 +1272,31 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
 }
 
 .shimmer {
-  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 40%,
+    #f8fafc 50%,
+    #f1f5f9 60%,
+    #e2e8f0 100%
+  );
   background-size: 200% 100%;
   animation: profile-shimmer 1.6s linear infinite;
 }
 
 @keyframes profile-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer { animation: none; }
+  .shimmer {
+    animation: none;
+  }
 }
 
 .skel-line {
@@ -1314,15 +1316,50 @@ async function handleFeedbackSubmitted({ orderUuid, rating, comments }) {
   padding: 6px 0;
 }
 
-.skel-badge { width: 58px; height: 22px; }
-.skel-date { width: 130px; height: 14px; }
-.skel-status { width: 88px; height: 24px; border-radius: var(--radius-full); }
-.skel-item-wide { width: 78%; height: 14px; }
-.skel-item-narrow { width: 52%; height: 14px; }
-.skel-total { width: 96px; height: 18px; }
-.skel-btn { width: 88px; height: 34px; border-radius: var(--radius-md); }
-.skel-emoji { width: 42px; height: 42px; border-radius: var(--radius-md); }
-.skel-fav-title { width: 68%; height: 18px; margin-bottom: 4px; }
-.skel-fav-btn { width: 100%; height: 38px; border-radius: var(--radius-md); margin-top: 8px; }
+.skel-badge {
+  width: 58px;
+  height: 22px;
+}
+.skel-date {
+  width: 130px;
+  height: 14px;
+}
+.skel-status {
+  width: 88px;
+  height: 24px;
+  border-radius: var(--radius-full);
+}
+.skel-item-wide {
+  width: 78%;
+  height: 14px;
+}
+.skel-item-narrow {
+  width: 52%;
+  height: 14px;
+}
+.skel-total {
+  width: 96px;
+  height: 18px;
+}
+.skel-btn {
+  width: 88px;
+  height: 34px;
+  border-radius: var(--radius-md);
+}
+.skel-emoji {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+}
+.skel-fav-title {
+  width: 68%;
+  height: 18px;
+  margin-bottom: 4px;
+}
+.skel-fav-btn {
+  width: 100%;
+  height: 38px;
+  border-radius: var(--radius-md);
+  margin-top: 8px;
+}
 </style>
-

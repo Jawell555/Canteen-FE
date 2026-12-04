@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
@@ -49,14 +48,43 @@ watch(
   { immediate: true },
 )
 
-const orderNotifications = ref(true)
-const promotionsNotifications = ref(false)
-const darkMode = ref(false)
+const savedPrefs = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('canteena_preferences') || '{}')
+  } catch {
+    return {}
+  }
+})()
+
+const orderNotifications = ref(savedPrefs.orderNotifications ?? true)
+const promotionsNotifications = ref(savedPrefs.promotionsNotifications ?? false)
+const darkMode = ref(savedPrefs.darkMode ?? false)
+
+watch(
+  [orderNotifications, promotionsNotifications, darkMode],
+  ([orderN, promoN, dark]) => {
+    try {
+      localStorage.setItem(
+        'canteena_preferences',
+        JSON.stringify({
+          orderNotifications: orderN,
+          promotionsNotifications: promoN,
+          darkMode: dark,
+        }),
+      )
+    } catch {
+      // Ignore storage quota errors
+    }
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  },
+  { immediate: true },
+)
 
 const showPasswordModal = ref(false)
 const showCurrentPassword = ref(false)
 const showNewPassword = ref(false)
 const showConfirmPassword = ref(false)
+const isChangingPassword = ref(false)
 
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -126,7 +154,10 @@ async function handlePhotoUpload(event) {
   } catch (err) {
     clearPreviewUrl()
     profileMessageType.value = 'error'
-    profileMessage.value = formatUploadError(err, 'Failed to upload profile photo. Please try again.')
+    profileMessage.value = formatUploadError(
+      err,
+      'Failed to upload profile photo. Please try again.',
+    )
   } finally {
     isUploadingPhoto.value = false
   }
@@ -148,7 +179,10 @@ async function handleRemovePhoto() {
     profileMessage.value = response?.message || 'Profile photo removed.'
   } catch (err) {
     profileMessageType.value = 'error'
-    profileMessage.value = formatUploadError(err, 'Failed to remove profile photo. Please try again.')
+    profileMessage.value = formatUploadError(
+      err,
+      'Failed to remove profile photo. Please try again.',
+    )
   } finally {
     isRemovingPhoto.value = false
   }
@@ -203,7 +237,7 @@ function closePasswordModal() {
   passwordSuccess.value = false
 }
 
-function changePassword() {
+async function changePassword() {
   passwordMessage.value = ''
   passwordSuccess.value = false
 
@@ -227,15 +261,30 @@ function changePassword() {
     return
   }
 
-  passwordMessage.value = 'Form validation successful. Backend connection is still needed.'
-  passwordSuccess.value = true
+  isChangingPassword.value = true
+  try {
+    const res = await api.post('/profile/change-password', {
+      current_password: currentPassword.value,
+      password: newPassword.value,
+      password_confirmation: confirmPassword.value,
+    })
+    passwordMessage.value = res?.message || 'Password updated successfully.'
+    passwordSuccess.value = true
+    currentPassword.value = ''
+    newPassword.value = ''
+    confirmPassword.value = ''
+  } catch (err) {
+    passwordMessage.value = err?.message || 'Failed to update password. Please try again.'
+    passwordSuccess.value = false
+  } finally {
+    isChangingPassword.value = false
+  }
 }
 </script>
 
 <template>
   <div class="settings-page">
     <div class="settings-container">
-
       <header class="page-heading">
         <h1>Settings</h1>
         <p>Manage your account, security, and preferences.</p>
@@ -300,7 +349,16 @@ function changePassword() {
                 {{ roleLabel }}
               </span>
               <p v-if="user?.email" class="account-email">
-                <svg class="email-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  class="email-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <rect x="2" y="4" width="20" height="16" rx="2" />
                   <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                 </svg>
@@ -321,11 +379,7 @@ function changePassword() {
 
                 <div class="profile-actions">
                   <template v-if="!isEditingProfile">
-                    <button
-                      type="button"
-                      class="primary-button"
-                      @click="isEditingProfile = true"
-                    >
+                    <button type="button" class="primary-button" @click="isEditingProfile = true">
                       Edit Profile
                     </button>
                   </template>
@@ -382,9 +436,7 @@ function changePassword() {
             <p>Change your current account password.</p>
           </div>
 
-          <button class="primary-button" @click="showPasswordModal = true">
-            Change Password
-          </button>
+          <button class="primary-button" @click="showPasswordModal = true">Change Password</button>
         </div>
       </section>
 
@@ -472,35 +524,44 @@ function changePassword() {
           <span class="setting-arrow">›</span>
         </div>
       </section>
-
     </div>
 
     <!-- CHANGE PASSWORD MODAL -->
     <div
       v-if="showPasswordModal"
       class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="changePasswordModalTitle"
       @click.self="closePasswordModal"
       @keydown.esc="closePasswordModal"
     >
       <section class="password-modal">
-        <button class="close-button" @click="closePasswordModal">
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Close change password modal"
+          @click="closePasswordModal"
+        >
           &times;
         </button>
 
         <div class="modal-heading">
-          <div class="section-icon">🔐</div>
-          <h2>Change Password</h2>
+          <div class="section-icon" aria-hidden="true">🔐</div>
+          <h2 id="changePasswordModalTitle">Change Password</h2>
           <p>Enter your current password and choose a new one.</p>
         </div>
 
         <form @submit.prevent="changePassword">
           <div class="form-group">
-            <label>Current Password</label>
+            <label for="settingsCurrentPassword">Current Password</label>
             <div class="password-input">
               <input
+                id="settingsCurrentPassword"
                 v-model="currentPassword"
                 :type="showCurrentPassword ? 'text' : 'password'"
                 placeholder="Enter current password"
+                autocomplete="current-password"
               />
               <button type="button" @click="showCurrentPassword = !showCurrentPassword">
                 {{ showCurrentPassword ? 'Hide' : 'Show' }}
@@ -509,12 +570,14 @@ function changePassword() {
           </div>
 
           <div class="form-group">
-            <label>New Password</label>
+            <label for="settingsNewPassword">New Password</label>
             <div class="password-input">
               <input
+                id="settingsNewPassword"
                 v-model="newPassword"
                 :type="showNewPassword ? 'text' : 'password'"
                 placeholder="Enter new password"
+                autocomplete="new-password"
               />
               <button type="button" @click="showNewPassword = !showNewPassword">
                 {{ showNewPassword ? 'Hide' : 'Show' }}
@@ -523,12 +586,14 @@ function changePassword() {
           </div>
 
           <div class="form-group">
-            <label>Confirm New Password</label>
+            <label for="settingsConfirmPassword">Confirm New Password</label>
             <div class="password-input">
               <input
+                id="settingsConfirmPassword"
                 v-model="confirmPassword"
                 :type="showConfirmPassword ? 'text' : 'password'"
                 placeholder="Confirm new password"
+                autocomplete="new-password"
               />
               <button type="button" @click="showConfirmPassword = !showConfirmPassword">
                 {{ showConfirmPassword ? 'Hide' : 'Show' }}
@@ -536,20 +601,15 @@ function changePassword() {
             </div>
           </div>
 
-          <p
-            v-if="passwordMessage"
-            :class="passwordSuccess ? 'success-message' : 'error-message'"
-          >
+          <p v-if="passwordMessage" :class="passwordSuccess ? 'success-message' : 'error-message'">
             {{ passwordMessage }}
           </p>
 
-          <button type="submit" class="primary-button full-button">
-            Update Password
+          <button type="submit" class="primary-button full-button" :disabled="isChangingPassword">
+            {{ isChangingPassword ? 'Updating Password...' : 'Update Password' }}
           </button>
 
-          <button type="button" class="cancel-button" @click="closePasswordModal">
-            Cancel
-          </button>
+          <button type="button" class="cancel-button" @click="closePasswordModal">Cancel</button>
         </form>
       </section>
     </div>
@@ -807,7 +867,10 @@ function changePassword() {
   outline: none;
   font-size: 14px;
   min-height: 40px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .username-row input {
@@ -837,7 +900,10 @@ function changePassword() {
   font-weight: 600;
   font-size: 14px;
   min-height: 40px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .primary-button {
@@ -936,7 +1002,7 @@ function changePassword() {
 
 .slider::before {
   position: absolute;
-  content: "";
+  content: '';
   height: 20px;
   width: 20px;
   left: 3px;
@@ -1036,7 +1102,9 @@ function changePassword() {
   border-radius: var(--radius-md);
   background-color: var(--color-bg-surface);
   overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .password-input:focus-within {

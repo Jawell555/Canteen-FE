@@ -216,7 +216,11 @@ onUnmounted(() => {
                 </div>
 
                 <div class="cart-item-bottom">
-                  <div class="cart-qty-stepper" role="group" :aria-label="`Quantity for ${item.name}`">
+                  <div
+                    class="cart-qty-stepper"
+                    role="group"
+                    :aria-label="`Quantity for ${item.name}`"
+                  >
                     <button
                       type="button"
                       class="stepper-btn"
@@ -252,20 +256,10 @@ onUnmounted(() => {
             </div>
 
             <div class="cart-footer-actions">
-              <BaseButton
-                variant="primary"
-                size="lg"
-                block
-                @click="handleGoToCheckout"
-              >
+              <BaseButton variant="primary" size="lg" block @click="handleGoToCheckout">
                 Proceed to Checkout →
               </BaseButton>
-              <BaseButton
-                variant="ghost"
-                size="sm"
-                block
-                @click="clearCart"
-              >
+              <BaseButton variant="ghost" size="sm" block @click="clearCart">
                 Clear Cart
               </BaseButton>
             </div>
@@ -347,7 +341,9 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease;
   touch-action: manipulation;
   user-select: none;
 }
@@ -510,7 +506,9 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease;
   touch-action: manipulation;
   user-select: none;
 }
@@ -555,7 +553,9 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 120ms ease, background-color 140ms ease;
+  transition:
+    transform 120ms ease,
+    background-color 140ms ease;
   touch-action: manipulation;
   user-select: none;
 }

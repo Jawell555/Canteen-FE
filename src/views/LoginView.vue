@@ -47,16 +47,13 @@ function checkExistingSession() {
       errorMessage.value =
         'This is an Administrator account. Please log in through the Admin Portal.'
     } else if (currentRole !== 'staff') {
-      errorMessage.value =
-        'Access restricted. Customer accounts cannot access the Staff Portal.'
+      errorMessage.value = 'Access restricted. Customer accounts cannot access the Staff Portal.'
     }
   } else {
     if (currentRole === 'staff') {
-      errorMessage.value =
-        'This is a Staff account. Please log in through the Staff Portal.'
+      errorMessage.value = 'This is a Staff account. Please log in through the Staff Portal.'
     } else if (currentRole !== 'admin') {
-      errorMessage.value =
-        'Access restricted. Customer accounts cannot access the Admin Portal.'
+      errorMessage.value = 'Access restricted. Customer accounts cannot access the Admin Portal.'
     }
   }
 }
@@ -83,20 +80,17 @@ async function handleLogin() {
           'This is an Administrator account. Please log in through the Admin Portal.'
       } else {
         await logout({ clearCartOnLogout: false })
-        errorMessage.value =
-          'Access restricted. Customer accounts cannot access the Staff Portal.'
+        errorMessage.value = 'Access restricted. Customer accounts cannot access the Staff Portal.'
       }
     } else {
       if (role === 'admin') {
         router.push('/admin')
       } else if (role === 'staff') {
         await logout({ clearCartOnLogout: false })
-        errorMessage.value =
-          'This is a Staff account. Please log in through the Staff Portal.'
+        errorMessage.value = 'This is a Staff account. Please log in through the Staff Portal.'
       } else {
         await logout({ clearCartOnLogout: false })
-        errorMessage.value =
-          'Access restricted. Customer accounts cannot access the Admin Portal.'
+        errorMessage.value = 'Access restricted. Customer accounts cannot access the Admin Portal.'
       }
     }
   } catch (err) {

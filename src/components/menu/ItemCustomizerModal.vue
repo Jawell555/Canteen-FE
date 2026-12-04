@@ -116,24 +116,11 @@ function handleSubmit() {
           <h4 class="item-name">{{ item.name }}</h4>
           <span class="item-base-price tabular-nums">₱{{ item.price.toFixed(2) }}</span>
         </div>
-        <BaseBadge
-          v-if="item.isSoldOut"
-          variant="danger"
-        >
-          Unavailable
-        </BaseBadge>
-        <BaseBadge
-          v-else-if="remainingAvailable <= 0"
-          variant="warning"
-        >
+        <BaseBadge v-if="item.isSoldOut" variant="danger"> Unavailable </BaseBadge>
+        <BaseBadge v-else-if="remainingAvailable <= 0" variant="warning">
           Max in Cart ({{ item.stock }})
         </BaseBadge>
-        <BaseBadge
-          v-else
-          variant="ready"
-        >
-          {{ remainingAvailable }} left
-        </BaseBadge>
+        <BaseBadge v-else variant="ready"> {{ remainingAvailable }} left </BaseBadge>
       </div>
 
       <p v-if="item.desc" class="item-desc">{{ item.desc }}</p>
@@ -199,9 +186,7 @@ function handleSubmit() {
     </div>
 
     <template #footer>
-      <BaseButton variant="ghost" size="md" @click="emit('close')">
-        Cancel
-      </BaseButton>
+      <BaseButton variant="ghost" size="md" @click="emit('close')"> Cancel </BaseButton>
       <BaseButton
         variant="primary"
         size="md"

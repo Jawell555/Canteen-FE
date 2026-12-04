@@ -127,7 +127,8 @@ async function handleLogin() {
     }
     if (role === 'admin') {
       await logout({ clearCartOnLogout: false })
-      errorMessage.value = 'This is an Administrator account. Please log in through the Admin Portal.'
+      errorMessage.value =
+        'This is an Administrator account. Please log in through the Admin Portal.'
       return
     }
     if (role !== 'customer') {
@@ -264,7 +265,12 @@ async function handleLogin() {
             </div>
 
             <div class="forgot-actions-row">
-              <button type="button" class="text-action-btn" :disabled="isLoading" @click="backToLogin">
+              <button
+                type="button"
+                class="text-action-btn"
+                :disabled="isLoading"
+                @click="backToLogin"
+              >
                 ← Back to Sign In
               </button>
             </div>
@@ -290,11 +296,7 @@ async function handleLogin() {
           <div class="modal-footer-nav">
             <p class="switch-prompt">
               Don't have an account?
-              <button
-                type="button"
-                class="switch-btn"
-                @click="handleSwitchToRegister"
-              >
+              <button type="button" class="switch-btn" @click="handleSwitchToRegister">
                 Sign Up
               </button>
             </p>
@@ -333,17 +335,21 @@ async function handleLogin() {
 
 .modal-close-btn {
   position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
+  top: var(--space-3);
+  right: var(--space-3);
   background: transparent;
   border: none;
   font-size: 26px;
   line-height: 1;
   color: var(--color-text-secondary);
   cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,7 +450,7 @@ async function handleLogin() {
 }
 
 .switch-btn:hover {
-  color: var(--color-primary-dark);
+  color: var(--color-primary-hover);
 }
 
 .forgot-link-row {
@@ -464,14 +470,14 @@ async function handleLogin() {
   background: transparent;
   border: none;
   padding: 6px 4px;
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm, 13px);
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-primary-base);
   cursor: pointer;
 }
 
 .text-action-btn:hover:not(:disabled) {
-  color: var(--color-primary-dark);
+  color: var(--color-primary-hover);
   text-decoration: underline;
 }
 

@@ -43,7 +43,7 @@ async function fetchReviews(page = 1) {
   errorMessage.value = ''
 
   try {
-    const res = await api.get(`/feedback/summary?per_page=20&page=${page}`, {
+    const res = await api.get(`/admin/feedback?per_page=20&page=${page}`, {
       skipDedup: true,
       signal: controller.signal,
     })
@@ -141,7 +141,12 @@ onUnmounted(() => {
     </BaseAlert>
 
     <!-- Loading Skeleton List -->
-    <div v-if="isLoading" class="reviews-list" aria-busy="true" aria-label="Loading customer reviews">
+    <div
+      v-if="isLoading"
+      class="reviews-list"
+      aria-busy="true"
+      aria-label="Loading customer reviews"
+    >
       <div v-for="n in 4" :key="'rev-card-' + n" class="review-card">
         <div class="review-top">
           <div class="skel-line skel-name shimmer"></div>
@@ -435,7 +440,14 @@ onUnmounted(() => {
 
 /* Shimmer skeletons */
 .shimmer {
-  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 40%,
+    #f8fafc 50%,
+    #f1f5f9 60%,
+    #e2e8f0 100%
+  );
   background-size: 200% 100%;
   animation: rev-shimmer 1.6s linear infinite;
 }

@@ -245,7 +245,10 @@ async function handleSendForgotPassword() {
     startResendCooldown(data?.resend_cooldown_seconds || 60)
     successMessage.value = `A password reset confirmation link has been sent to ${data?.email || trimmedEmail}. Open the link in your email to set a new password.`
   } catch (err) {
-    errorMessage.value = extractApiError(err, 'Could not send password reset email. Please try again.')
+    errorMessage.value = extractApiError(
+      err,
+      'Could not send password reset email. Please try again.',
+    )
   }
 }
 
@@ -495,11 +498,7 @@ async function handleVerifyAndRegister() {
               </BaseButton>
 
               <div class="forgot-link-row">
-                <button
-                  type="button"
-                  class="text-action-btn"
-                  @click="openForgotPassword"
-                >
+                <button type="button" class="text-action-btn" @click="openForgotPassword">
                   Forgot Password?
                 </button>
               </div>
@@ -540,10 +539,7 @@ async function handleVerifyAndRegister() {
                   ← Back to Sign Up
                 </button>
 
-                <span
-                  v-if="forgotSent && resendCooldown > 0"
-                  class="text-action-btn tabular-nums"
-                >
+                <span v-if="forgotSent && resendCooldown > 0" class="text-action-btn tabular-nums">
                   Resend in {{ formattedCooldown }}
                 </span>
               </div>
@@ -832,7 +828,7 @@ async function handleVerifyAndRegister() {
 
 @media (hover: hover) {
   .text-action-btn:not(:disabled):hover {
-    color: var(--color-primary-dark);
+    color: var(--color-primary-hover);
     text-decoration: underline;
   }
 }
@@ -883,7 +879,7 @@ async function handleVerifyAndRegister() {
 
 @media (hover: hover) {
   .switch-btn:hover {
-    color: var(--color-primary-dark);
+    color: var(--color-primary-hover);
   }
 }
 

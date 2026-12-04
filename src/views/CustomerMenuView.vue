@@ -244,14 +244,16 @@ function goToCheckout() {
 
     <!-- Cart Warning Toast -->
     <Transition name="fade">
-      <div
-        v-if="lastCartError"
-        class="cart-error-toast"
-        role="alert"
-        @click="clearCartError"
-      >
+      <div v-if="lastCartError" class="cart-error-toast" role="alert" @click="clearCartError">
         <span>⚠️ {{ lastCartError }}</span>
-        <button type="button" class="toast-dismiss" aria-label="Dismiss alert" @click.stop="clearCartError">&times;</button>
+        <button
+          type="button"
+          class="toast-dismiss"
+          aria-label="Dismiss alert"
+          @click.stop="clearCartError"
+        >
+          &times;
+        </button>
       </div>
     </Transition>
 
@@ -260,12 +262,12 @@ function goToCheckout() {
       <aside v-if="itemCount > 0" class="floating-cart-bar" aria-label="Order summary bar">
         <div class="cart-bar-content">
           <div class="cart-bar-info">
-            <span class="cart-bar-count">{{ itemCount }} {{ itemCount === 1 ? 'ITEM' : 'ITEMS' }}</span>
+            <span class="cart-bar-count"
+              >{{ itemCount }} {{ itemCount === 1 ? 'ITEM' : 'ITEMS' }}</span
+            >
             <span class="cart-bar-total">{{ formattedSubtotal }}</span>
           </div>
-          <button type="button" class="checkout-btn" @click="goToCheckout">
-            Checkout →
-          </button>
+          <button type="button" class="checkout-btn" @click="goToCheckout">Checkout →</button>
         </div>
       </aside>
     </Transition>
@@ -353,7 +355,9 @@ function goToCheckout() {
   border: none;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
   min-height: 44px;
 }
 
@@ -396,7 +400,9 @@ function goToCheckout() {
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
 .fade-enter-from,
@@ -408,7 +414,9 @@ function goToCheckout() {
 /* Transition */
 .slide-up-enter-active,
 .slide-up-leave-active {
-  transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+  transition:
+    transform 0.25s ease-out,
+    opacity 0.25s ease-out;
 }
 
 .slide-up-enter-from,

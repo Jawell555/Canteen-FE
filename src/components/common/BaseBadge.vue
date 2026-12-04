@@ -3,7 +3,8 @@ defineProps({
   variant: {
     type: String,
     default: 'neutral',
-    validator: (v) => ['pending', 'preparing', 'ready', 'completed', 'danger', 'neutral'].includes(v),
+    validator: (v) =>
+      ['pending', 'preparing', 'ready', 'completed', 'danger', 'neutral'].includes(v),
   },
   size: {
     type: String,
@@ -14,10 +15,7 @@ defineProps({
 </script>
 
 <template>
-  <span
-    class="base-badge tabular-nums"
-    :class="[`badge-${variant}`, `badge-${size}`]"
-  >
+  <span class="base-badge tabular-nums" :class="[`badge-${variant}`, `badge-${size}`]">
     <slot />
   </span>
 </template>
@@ -81,4 +79,3 @@ defineProps({
   border: 1px solid var(--color-border-subtle);
 }
 </style>
-

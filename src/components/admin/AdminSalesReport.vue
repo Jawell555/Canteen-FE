@@ -132,7 +132,9 @@ function setPeriod(period) {
       <div class="metric-card">
         <span class="metric-label">Gross Revenue</span>
         <span class="metric-value revenue-color tabular-nums">
-          ₱{{ reportData.metrics.total_revenue.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+          ₱{{
+            reportData.metrics.total_revenue.toLocaleString('en-US', { minimumFractionDigits: 2 })
+          }}
         </span>
         <span class="metric-foot">Completed order revenue</span>
       </div>
@@ -142,7 +144,9 @@ function setPeriod(period) {
         <span class="metric-value tabular-nums">
           {{ reportData.metrics.total_orders_completed }}
         </span>
-        <span class="metric-foot success-text">{{ reportData.metrics.total_orders_cancelled }} orders voided</span>
+        <span class="metric-foot success-text"
+          >{{ reportData.metrics.total_orders_cancelled }} orders voided</span
+        >
       </div>
 
       <div class="metric-card">
@@ -177,10 +181,16 @@ function setPeriod(period) {
             <span class="split-name">GCash / E-Wallet</span>
           </div>
           <span class="split-amount tabular-nums">
-            ₱{{ reportData.payment_split.gcash.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+            ₱{{
+              reportData.payment_split.gcash.amount.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+              })
+            }}
           </span>
           <span class="split-count tabular-nums">
-            {{ reportData.payment_split.gcash.count }} orders ({{ reportData.payment_split.gcash.percentage }}%)
+            {{ reportData.payment_split.gcash.count }} orders ({{
+              reportData.payment_split.gcash.percentage
+            }}%)
           </span>
         </div>
 
@@ -190,10 +200,16 @@ function setPeriod(period) {
             <span class="split-name">Cash at Counter</span>
           </div>
           <span class="split-amount tabular-nums">
-            ₱{{ reportData.payment_split.counter_cash.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+            ₱{{
+              reportData.payment_split.counter_cash.amount.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+              })
+            }}
           </span>
           <span class="split-count tabular-nums">
-            {{ reportData.payment_split.counter_cash.count }} orders ({{ reportData.payment_split.counter_cash.percentage }}%)
+            {{ reportData.payment_split.counter_cash.count }} orders ({{
+              reportData.payment_split.counter_cash.percentage
+            }}%)
           </span>
         </div>
       </div>
@@ -216,12 +232,18 @@ function setPeriod(period) {
             <tr v-for="n in 4" :key="'rank-skel-' + n">
               <td><div class="skel-line skel-rank shimmer"></div></td>
               <td><div class="skel-line skel-item-name shimmer"></div></td>
-              <td class="text-right"><div class="skel-line skel-num skel-ml-auto shimmer"></div></td>
-              <td class="text-right"><div class="skel-line skel-num skel-ml-auto shimmer"></div></td>
+              <td class="text-right">
+                <div class="skel-line skel-num skel-ml-auto shimmer"></div>
+              </td>
+              <td class="text-right">
+                <div class="skel-line skel-num skel-ml-auto shimmer"></div>
+              </td>
             </tr>
           </template>
           <tr v-else-if="reportData.top_selling_items.length === 0">
-            <td colspan="4" class="empty-ranking-cell">No completed sales recorded for this period yet.</td>
+            <td colspan="4" class="empty-ranking-cell">
+              No completed sales recorded for this period yet.
+            </td>
           </tr>
           <tr
             v-else
@@ -232,7 +254,9 @@ function setPeriod(period) {
             <td class="font-semibold">{{ item.name }}</td>
             <td class="text-right tabular-nums">{{ item.quantity_sold }}</td>
             <td class="text-right font-bold tabular-nums">
-              ₱{{ Number(item.total_sales || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+              ₱{{
+                Number(item.total_sales || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })
+              }}
             </td>
           </tr>
         </tbody>
@@ -284,7 +308,10 @@ function setPeriod(period) {
   font-weight: 600;
   cursor: pointer;
   color: var(--color-text-secondary);
-  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .period-pill:active {
@@ -371,7 +398,7 @@ function setPeriod(period) {
 }
 
 .gcash-seg {
-  background-color: #2563EB;
+  background-color: #2563eb;
 }
 
 .cash-seg {
@@ -407,7 +434,7 @@ function setPeriod(period) {
 }
 
 .gcash-dot {
-  background-color: #2563EB;
+  background-color: #2563eb;
 }
 
 .cash-dot {
@@ -455,7 +482,7 @@ function setPeriod(period) {
 }
 
 .ranking-table tr:hover td {
-  background-color: #FAF8F5;
+  background-color: #faf8f5;
 }
 
 .text-right {
@@ -478,30 +505,64 @@ function setPeriod(period) {
 }
 
 .shimmer {
-  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 40%,
+    #f8fafc 50%,
+    #f1f5f9 60%,
+    #e2e8f0 100%
+  );
   background-size: 200% 100%;
   animation: report-shimmer 1.6s linear infinite;
 }
 
 @keyframes report-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer { animation: none; }
+  .shimmer {
+    animation: none;
+  }
 }
 
 .skel-line {
   border-radius: var(--radius-sm, 4px);
 }
 
-.skel-label { width: 110px; height: 12px; margin-bottom: 8px; }
-.skel-val { width: 140px; height: 30px; margin-bottom: 6px; }
-.skel-foot { width: 130px; height: 12px; }
-.skel-rank { width: 32px; height: 14px; }
-.skel-item-name { width: 160px; height: 14px; }
-.skel-num { width: 64px; height: 14px; }
-.skel-ml-auto { margin-left: auto; }
+.skel-label {
+  width: 110px;
+  height: 12px;
+  margin-bottom: 8px;
+}
+.skel-val {
+  width: 140px;
+  height: 30px;
+  margin-bottom: 6px;
+}
+.skel-foot {
+  width: 130px;
+  height: 12px;
+}
+.skel-rank {
+  width: 32px;
+  height: 14px;
+}
+.skel-item-name {
+  width: 160px;
+  height: 14px;
+}
+.skel-num {
+  width: 64px;
+  height: 14px;
+}
+.skel-ml-auto {
+  margin-left: auto;
+}
 </style>
-

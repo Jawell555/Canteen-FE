@@ -6,7 +6,7 @@ import BaseButton from '../components/common/BaseButton.vue'
 import BaseModal from '../components/common/BaseModal.vue'
 import { useCart, formatCurrency } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
-import { api } from '../services/api'
+import { api, setGuestToken } from '../services/api'
 
 const router = useRouter()
 const { user, isAuthenticated } = useAuth()
@@ -154,6 +154,9 @@ async function handlePlaceOrder() {
     const orderData = response.data?.order || response.data
     const orderUuid = response.data?.order_uuid || orderData?.uuid || orderData?.id
     const queueNumber = response.data?.queue_number || orderData?.formatted_queue_number || '#001'
+    if (response.data?.guest_token) {
+      setGuestToken(response.data.guest_token)
+    }
 
     // Save to user's local order history and last active order
     localStorage.setItem('canteena_last_order', orderUuid)
@@ -162,7 +165,14 @@ async function handlePlaceOrder() {
       history.unshift({
         order_uuid: orderUuid,
         queue_number: queueNumber,
-        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' • ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        date:
+          new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }) +
+          ' • ' +
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         status: orderData?.status || 'pending',
         total: Number(orderData?.total_amount || 0),
         payment_method: paymentMethod.value === 'gcash' ? 'GCash' : 'Cash at Counter',
@@ -185,7 +195,14 @@ async function handlePlaceOrder() {
 
     router.push(`/orders/${orderUuid}`)
   } catch (err) {
-    errorMessage.value = err.message || 'Checkout failed. Please try again.'
+    const fieldMsgs = err?.errors ? Object.values(err.errors).flat().filter(Boolean) : []
+    errorMessage.value =
+      fieldMsgs.length > 0
+        ? fieldMsgs.join(' ')
+        : err.message || 'Checkout failed. Please try again.'
+    if (err?.status === 409) {
+      api.get('/menu/items', { skipDedup: true }).catch(() => {})
+    }
   } finally {
     isSubmitting.value = false
   }
@@ -211,7 +228,9 @@ async function handlePlaceOrder() {
       <div v-else>
         <!-- 10-Minute Reservation Alert banner -->
         <BaseAlert variant="warning" title="10-Minute Stock Reservation Active">
-          Your items are temporarily reserved for <strong class="tabular-nums">{{ formattedHoldTime }}</strong>. Please finalize your checkout before the timer expires to secure your meal.
+          Your items are temporarily reserved for
+          <strong class="tabular-nums">{{ formattedHoldTime }}</strong
+          >. Please finalize your checkout before the timer expires to secure your meal.
         </BaseAlert>
 
         <BaseAlert
@@ -219,7 +238,12 @@ async function handlePlaceOrder() {
           variant="danger"
           class="mt-4 mb-4"
           :dismissible="true"
-          @dismiss="() => { errorMessage = ''; clearCartError(); }"
+          @dismiss="
+            () => {
+              errorMessage = ''
+              clearCartError()
+            }
+          "
         >
           {{ errorMessage || lastCartError }}
         </BaseAlert>
@@ -236,7 +260,8 @@ async function handlePlaceOrder() {
             <div v-if="!isAuthenticated || !user" class="guest-checkout-note">
               <strong class="guest-note-title">Guest Checkout</strong>
               <p class="guest-note-text">
-                Please enter your name so we can identify your order. Providing a contact number is optional.
+                Please enter your name so we can identify your order. Providing a contact number is
+                optional.
               </p>
             </div>
 
@@ -269,15 +294,12 @@ async function handlePlaceOrder() {
             <h2 class="section-title mt-6">Payment Method</h2>
             <div class="payment-options">
               <label class="payment-card" :class="{ active: paymentMethod === 'gcash' }">
-                <input
-                  v-model="paymentMethod"
-                  type="radio"
-                  name="paymentMethod"
-                  value="gcash"
-                />
+                <input v-model="paymentMethod" type="radio" name="paymentMethod" value="gcash" />
                 <div class="payment-info">
                   <span class="payment-title">GCash / E-Wallet</span>
-                  <span class="payment-sub">Scan QR code and upload your payment receipt proof</span>
+                  <span class="payment-sub"
+                    >Scan QR code and upload your payment receipt proof</span
+                  >
                 </div>
               </label>
 
@@ -295,9 +317,7 @@ async function handlePlaceOrder() {
                       🔍 Enlarge QR
                     </button>
                   </div>
-                  <div v-if="isLoadingQr" class="gcash-qr-placeholder">
-                    Loading GCash QR...
-                  </div>
+                  <div v-if="isLoadingQr" class="gcash-qr-placeholder">Loading GCash QR...</div>
                   <div
                     v-else-if="gcashQrUrl"
                     class="gcash-qr-frame is-clickable"
@@ -316,12 +336,16 @@ async function handlePlaceOrder() {
                   <input
                     id="gcashProof"
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,.jfif"
+                    accept="image/png,image/jpeg,image/webp"
                     class="form-input"
                     @change="handleProofFileChange"
                   />
                   <div v-if="proofPreviewUrl" class="proof-preview-wrap">
-                    <img :src="proofPreviewUrl" alt="Selected GCash receipt proof" class="proof-preview-img" />
+                    <img
+                      :src="proofPreviewUrl"
+                      alt="Selected GCash receipt proof"
+                      class="proof-preview-img"
+                    />
                     <button type="button" class="proof-remove-btn" @click="clearProofFile">
                       Remove
                     </button>
@@ -338,7 +362,9 @@ async function handlePlaceOrder() {
                 />
                 <div class="payment-info">
                   <span class="payment-title">Pay Cash at Counter</span>
-                  <span class="payment-sub">Pay physical currency at the canteen counter upon queue call</span>
+                  <span class="payment-sub"
+                    >Pay physical currency at the canteen counter upon queue call</span
+                  >
                 </div>
               </label>
             </div>
@@ -371,7 +397,9 @@ async function handlePlaceOrder() {
                       +
                     </button>
                   </div>
-                  <span class="item-line-total tabular-nums">{{ getLineTotalFormatted(item) }}</span>
+                  <span class="item-line-total tabular-nums">{{
+                    getLineTotalFormatted(item)
+                  }}</span>
                   <button
                     type="button"
                     class="remove-btn"
@@ -739,7 +767,7 @@ async function handlePlaceOrder() {
 }
 
 .qr-enlarge-btn:hover {
-  background: var(--color-primary-tint);
+  background: var(--color-primary-subtle);
 }
 
 .gcash-qr-frame {

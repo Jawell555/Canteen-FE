@@ -211,7 +211,10 @@ const categorySections = computed(() => {
 })
 
 function getStockBarPercent(item) {
-  const total = Math.max(Number(item.daily_stock_limit || 0), Number(item.current_stock || 0) + Number(item.ordered_count || 0))
+  const total = Math.max(
+    Number(item.daily_stock_limit || 0),
+    Number(item.current_stock || 0) + Number(item.ordered_count || 0),
+  )
   if (item.is_sold_out || item.current_stock <= 0) return 0
   if (total <= 0) return 100
   return Math.max(4, Math.min(100, Math.round((item.current_stock / total) * 100)))
@@ -449,7 +452,7 @@ async function toggleActive(item) {
   const willActivate = !isActiveToday(item)
 
   if (willActivate && Number(item.current_stock) <= 0) {
-    openEditModal(item, 'Add Quantity above 0 to activate on Today\'s Menu.')
+    openEditModal(item, "Add Quantity above 0 to activate on Today's Menu.")
     return
   }
 
@@ -466,7 +469,9 @@ async function toggleActive(item) {
       is_active: willActivate,
     })
     if (willActivate && prevSoldOut) {
-      await api.patch(`/staff/menu/${item.id}/toggle-sold-out`, { is_sold_out: false }).catch(() => {})
+      await api
+        .patch(`/staff/menu/${item.id}/toggle-sold-out`, { is_sold_out: false })
+        .catch(() => {})
     }
     if (res.data?.is_active !== undefined) {
       item.is_active = Boolean(res.data.is_active)
@@ -606,7 +611,16 @@ async function handleConfirmModalAction() {
           @click="handleResetDailyStock"
         >
           <span class="btn-with-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              class="ui-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
             </svg>
@@ -616,7 +630,16 @@ async function handleConfirmModalAction() {
 
         <BaseButton variant="primary" size="md" @click="openCreateModal">
           <span class="btn-with-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              class="ui-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M12 5v14M5 12h14" />
             </svg>
             Add Menu Item
@@ -637,7 +660,16 @@ async function handleConfirmModalAction() {
             :class="{ active: menuScopeTab === 'all' }"
             @click="selectScopeTab('all')"
           >
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              class="ui-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -655,9 +687,20 @@ async function handleConfirmModalAction() {
             :class="{ active: menuScopeTab === 'today' }"
             @click="selectScopeTab('today')"
           >
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              class="ui-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              />
             </svg>
             <span>Today's Menu</span>
             <span class="scope-badge tabular-nums">{{ todayMenuCount }}</span>
@@ -667,7 +710,16 @@ async function handleConfirmModalAction() {
 
       <div class="scope-controls">
         <div class="search-box">
-          <svg class="search-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            class="search-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
@@ -690,7 +742,16 @@ async function handleConfirmModalAction() {
         </div>
 
         <div class="select-wrap">
-          <svg class="select-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            class="select-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
           </svg>
           <select v-model="statusFilter" class="filter-select" aria-label="Filter by status">
@@ -707,10 +768,30 @@ async function handleConfirmModalAction() {
     <!-- Action Toast -->
     <Transition name="toast-pop">
       <div v-if="toastMessage" class="action-toast" :class="`tone-${toastTone}`" role="status">
-        <svg v-if="toastTone === 'success'" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          v-if="toastTone === 'success'"
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M20 6 9 17l-5-5" />
         </svg>
-        <svg v-else class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          v-else
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="10" />
           <path d="M12 8v4M12 16h.01" />
         </svg>
@@ -750,7 +831,15 @@ async function handleConfirmModalAction() {
     <!-- Empty State -->
     <div v-else-if="categorySections.length === 0" class="empty-state">
       <div class="empty-icon-circle" aria-hidden="true">
-        <svg class="empty-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          class="empty-svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
           <path d="M7 2v20" />
           <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
@@ -759,7 +848,7 @@ async function handleConfirmModalAction() {
       <p class="empty-title">
         {{
           menuScopeTab === 'today' && todayMenuCount === 0
-            ? 'No active meals on Today\'s Menu'
+            ? "No active meals on Today's Menu"
             : 'No menu items found'
         }}
       </p>
@@ -778,11 +867,7 @@ async function handleConfirmModalAction() {
 
     <!-- Category Sections (3 Cards per Row) -->
     <div v-else class="sections-stack">
-      <section
-        v-for="section in categorySections"
-        :key="section.name"
-        class="category-section"
-      >
+      <section v-for="section in categorySections" :key="section.name" class="category-section">
         <div class="category-section-header">
           <h3 class="category-section-title">{{ section.name }}</h3>
           <span class="category-section-count tabular-nums">{{ section.items.length }}</span>
@@ -811,7 +896,16 @@ async function handleConfirmModalAction() {
                 <div class="placeholder-frame">
                   <span class="placeholder-emoji" aria-hidden="true">{{ item.emoji }}</span>
                   <span class="placeholder-tag">
-                    <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      class="ui-icon-xs"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       <rect x="3" y="3" width="18" height="18" rx="2" />
                       <circle cx="9" cy="9" r="2" />
                       <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
@@ -834,7 +928,16 @@ async function handleConfirmModalAction() {
                 title="Edit item"
                 @click="openEditModal(item)"
               >
-                <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  class="ui-icon-xs"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M12 20h9" />
                   <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
                 </svg>
@@ -855,14 +958,34 @@ async function handleConfirmModalAction() {
               <div class="qty-panel">
                 <div class="qty-metrics">
                   <span class="qty-remaining tabular-nums">
-                    <svg class="ui-icon-xs metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                    <svg
+                      class="ui-icon-xs metric-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                      />
                       <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
                     </svg>
                     <strong>{{ item.current_stock }}</strong> / {{ item.daily_stock_limit }} left
                   </span>
                   <span class="qty-ordered tabular-nums">
-                    <svg class="ui-icon-xs metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      class="ui-icon-xs metric-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
                       <path d="M3 6h18" />
                       <path d="M16 10a4 4 0 0 1-8 0" />
@@ -888,10 +1011,30 @@ async function handleConfirmModalAction() {
                 :class="{ active: item.is_sold_out }"
                 @click="toggleSoldOut(item)"
               >
-                <svg v-if="item.is_sold_out" class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  v-if="item.is_sold_out"
+                  class="ui-icon-xs"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                <svg v-else class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  v-else
+                  class="ui-icon-xs"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <circle cx="12" cy="12" r="10" />
                   <path d="m4.9 4.9 14.2 14.2" />
                 </svg>
@@ -905,15 +1048,41 @@ async function handleConfirmModalAction() {
                 :class="isActiveToday(item) ? 'deactivate' : 'activate'"
                 @click="toggleActive(item)"
               >
-                <svg v-if="isActiveToday(item)" class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  v-if="isActiveToday(item)"
+                  class="ui-icon-xs"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <path
+                    d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"
+                  />
+                  <path
+                    d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"
+                  />
                   <line x1="2" x2="22" y1="2" y2="22" />
                 </svg>
-                <svg v-else class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  v-else
+                  class="ui-icon-xs"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2" />
+                  <path
+                    d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"
+                  />
                 </svg>
                 <span>{{ isActiveToday(item) ? 'Deactivate' : 'Activate' }}</span>
               </button>
@@ -976,7 +1145,16 @@ async function handleConfirmModalAction() {
               </div>
             </template>
             <div v-else class="dropzone-empty">
-              <svg class="dropzone-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                class="dropzone-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" x2="12" y1="3" y2="15" />
@@ -1006,11 +1184,7 @@ async function handleConfirmModalAction() {
         <div class="form-row">
           <div class="form-group flex-1">
             <label for="itemCategory" class="form-label">Category *</label>
-            <select
-              id="itemCategory"
-              v-model="formData.category"
-              class="form-select"
-            >
+            <select id="itemCategory" v-model="formData.category" class="form-select">
               <option value="Meals">Meals</option>
               <option value="Snacks">Snacks</option>
               <option value="Drinks">Drinks</option>
@@ -1063,7 +1237,9 @@ async function handleConfirmModalAction() {
               :class="{ invalid: fieldErrors.daily_stock_limit }"
               required
             />
-            <span v-if="fieldErrors.daily_stock_limit" class="field-error">{{ fieldErrors.daily_stock_limit }}</span>
+            <span v-if="fieldErrors.daily_stock_limit" class="field-error">{{
+              fieldErrors.daily_stock_limit
+            }}</span>
           </div>
         </div>
 
@@ -1230,7 +1406,11 @@ async function handleConfirmModalAction() {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 140ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 140ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .scope-tab:hover:not(.active) {
@@ -1293,7 +1473,9 @@ async function handleConfirmModalAction() {
 
 .toast-pop-enter-active,
 .toast-pop-leave-active {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
 }
 
 .toast-pop-enter-from,
@@ -1330,7 +1512,9 @@ async function handleConfirmModalAction() {
   outline: none;
   min-height: 38px;
   box-shadow: var(--shadow-subtle);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .search-input:focus {
@@ -1407,7 +1591,9 @@ async function handleConfirmModalAction() {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 160ms ease, background-color 160ms ease;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
 }
 
 .cat-tab::after {
@@ -1446,7 +1632,9 @@ async function handleConfirmModalAction() {
   border-radius: 5px;
   background-color: var(--color-bg-subtle);
   color: var(--color-text-secondary);
-  transition: background-color 160ms ease, color 160ms ease;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
 .cat-tab.active .cat-count {
@@ -1503,7 +1691,9 @@ async function handleConfirmModalAction() {
 .card-grid-move,
 .card-grid-enter-active,
 .card-grid-leave-active {
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
 }
 
 .card-grid-enter-from,
@@ -1524,7 +1714,10 @@ async function handleConfirmModalAction() {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, opacity 180ms ease;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    opacity 180ms ease;
 }
 
 .menu-card:hover {
@@ -1534,7 +1727,7 @@ async function handleConfirmModalAction() {
 
 .menu-card.is-inactive {
   opacity: 0.72;
-  background-color: #FAF9F6;
+  background-color: #faf9f6;
 }
 
 .menu-card.is-inactive .card-media-img,
@@ -1567,7 +1760,7 @@ async function handleConfirmModalAction() {
   width: 100%;
   height: 100%;
   padding: var(--space-4);
-  background: radial-gradient(circle at 50% 45%, #FDFBF7 0%, #EFEAE0 100%);
+  background: radial-gradient(circle at 50% 45%, #fdfbf7 0%, #efeae0 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1583,7 +1776,9 @@ async function handleConfirmModalAction() {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: border-color 200ms ease, transform 240ms ease;
+  transition:
+    border-color 200ms ease,
+    transform 240ms ease;
 }
 
 .menu-card:hover .placeholder-frame {
@@ -1667,7 +1862,11 @@ async function handleConfirmModalAction() {
   font-weight: 700;
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
-  transition: transform 140ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition:
+    transform 140ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
 }
 
 .card-edit-fab:hover {
@@ -1810,7 +2009,11 @@ async function handleConfirmModalAction() {
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
-  transition: transform 140ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition:
+    transform 140ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .action-btn:active {
@@ -1898,9 +2101,15 @@ async function handleConfirmModalAction() {
   border-radius: 4px;
 }
 
-.w-60 { width: 60%; }
-.w-85 { width: 85%; }
-.w-45 { width: 45%; }
+.w-60 {
+  width: 60%;
+}
+.w-85 {
+  width: 85%;
+}
+.w-45 {
+  width: 45%;
+}
 
 .shimmer {
   background: linear-gradient(90deg, #e5e0d8 0%, #f5f2eb 50%, #e5e0d8 100%);
@@ -1909,8 +2118,12 @@ async function handleConfirmModalAction() {
 }
 
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* Modal Form & Upload Dropzone */
@@ -1941,7 +2154,9 @@ async function handleConfirmModalAction() {
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .photo-dropzone:hover {

@@ -241,11 +241,7 @@ const displaySections = computed(() => {
 
     <!-- Live Items Grid (Grouped by Category in All Items, Flat Grid in Specific Category) -->
     <div v-else class="sections-stack">
-      <section
-        v-for="section in displaySections"
-        :key="section.id"
-        class="category-section"
-      >
+      <section v-for="section in displaySections" :key="section.id" class="category-section">
         <div class="category-section-header">
           <h2 class="category-section-title">{{ section.name }}</h2>
           <span class="category-section-count tabular-nums">{{ section.items.length }}</span>
@@ -278,18 +274,10 @@ const displaySections = computed(() => {
                 loading="lazy"
               />
               <span v-else class="food-emoji" aria-hidden="true">{{ item.emoji || '🍽️' }}</span>
-              <BaseBadge
-                v-if="item.isSoldOut"
-                variant="danger"
-                class="stock-badge"
-              >
+              <BaseBadge v-if="item.isSoldOut" variant="danger" class="stock-badge">
                 Sold Out
               </BaseBadge>
-              <BaseBadge
-                v-else
-                variant="ready"
-                class="stock-badge"
-              >
+              <BaseBadge v-else variant="ready" class="stock-badge">
                 In Stock ({{ item.stock }})
               </BaseBadge>
             </div>
@@ -373,7 +361,9 @@ const displaySections = computed(() => {
   outline: none;
   min-height: 40px;
   box-shadow: var(--shadow-subtle);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .search-input:focus {
@@ -419,7 +409,9 @@ const displaySections = computed(() => {
   cursor: pointer;
   min-height: 40px;
   box-shadow: var(--shadow-subtle);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .filter-select:focus {
@@ -538,7 +530,9 @@ const displaySections = computed(() => {
   display: flex;
   flex-direction: column;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .item-card:hover:not(.sold-out):not(.skeleton-card) {
@@ -594,7 +588,9 @@ const displaySections = computed(() => {
   font-size: 18px;
   cursor: pointer;
   z-index: 2;
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease;
+  transition:
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 180ms ease;
   padding: 0;
   line-height: 1;
   touch-action: manipulation;

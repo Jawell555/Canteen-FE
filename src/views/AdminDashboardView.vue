@@ -208,15 +208,46 @@ async function toggleStaffStatus(staff) {
 <template>
   <div class="admin-dashboard" :class="{ 'menu-top-compact': activeTab === 'menu' }">
     <!-- Read-Only Banner for Unauthenticated / Non-Admin Users -->
-    <div v-if="!isAuthenticated || !isAdmin" class="admin-auth-guard" style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <span style="font-size: 24px;">🔒</span>
+    <div
+      v-if="!isAuthenticated || !isAdmin"
+      class="admin-auth-guard"
+      style="
+        background: #fffbeb;
+        border: 1.5px solid #fde68a;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      "
+    >
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="font-size: 24px">🔒</span>
         <div>
-          <strong style="color: #92400e; font-size: 14px; display: block;">Administrator Access Required</strong>
-          <span style="color: #b45309; font-size: 13px;">You are currently previewing in read-only mode. Sign in as an administrator to save mutations directly to Neon PostgreSQL.</span>
+          <strong style="color: #92400e; font-size: 14px; display: block"
+            >Administrator Access Required</strong
+          >
+          <span style="color: #b45309; font-size: 13px"
+            >You are currently previewing in read-only mode. Sign in as an administrator to save
+            mutations directly to Neon PostgreSQL.</span
+          >
         </div>
       </div>
-      <router-link to="/admin" style="background: #b45309; color: white; padding: 8px 16px; border-radius: 6px; font-weight: 700; text-decoration: none; font-size: 13px;">
+      <router-link
+        to="/admin"
+        style="
+          background: #b45309;
+          color: white;
+          padding: 8px 16px;
+          border-radius: 6px;
+          font-weight: 700;
+          text-decoration: none;
+          font-size: 13px;
+        "
+      >
         Sign In as Admin
       </router-link>
     </div>
@@ -278,7 +309,9 @@ async function toggleStaffStatus(staff) {
                 <td><div class="skel-line skel-w-lg shimmer"></div></td>
                 <td><div class="skel-line skel-w-sm shimmer"></div></td>
                 <td><div class="skel-line skel-w-sm shimmer"></div></td>
-                <td class="text-right"><div class="skel-line skel-w-sm skel-ml-auto shimmer"></div></td>
+                <td class="text-right">
+                  <div class="skel-line skel-w-sm skel-ml-auto shimmer"></div>
+                </td>
               </tr>
             </template>
             <tr v-else-if="staffList.length === 0">
@@ -316,7 +349,9 @@ async function toggleStaffStatus(staff) {
       <div class="section-top-bar">
         <div>
           <h2 class="section-title">Transaction & Operations Audit Trail</h2>
-          <p class="section-sub">Immutable log of cashier actions, order voids, and inventory updates</p>
+          <p class="section-sub">
+            Immutable log of cashier actions, order voids, and inventory updates
+          </p>
         </div>
       </div>
 
@@ -350,7 +385,14 @@ async function toggleStaffStatus(staff) {
                 <span class="action-tag" :class="log.action">{{ log.action }}</span>
               </td>
               <td class="font-bold">{{ log.user_name }}</td>
-              <td>{{ log.entity_id !== null && log.entity_id !== undefined ? `#${log.entity_id}` : 'Bulk' }} ({{ log.entity_type }})</td>
+              <td>
+                {{
+                  log.entity_id !== null && log.entity_id !== undefined
+                    ? `#${log.entity_id}`
+                    : 'Bulk'
+                }}
+                ({{ log.entity_type }})
+              </td>
               <td class="details-cell">{{ log.details }}</td>
             </tr>
           </tbody>
@@ -441,17 +483,17 @@ async function toggleStaffStatus(staff) {
             alt="GCash QR Code"
             class="qr-preview-img"
           />
-          <div v-else class="qr-empty-state">
-            No GCash QR code uploaded yet.
-          </div>
+          <div v-else class="qr-empty-state">No GCash QR code uploaded yet.</div>
         </div>
 
         <div class="form-group">
-          <label for="adminGcashQrInput" class="form-label">Select QR Image (PNG, JPG, JFIF, WebP, max 5MB)</label>
+          <label for="adminGcashQrInput" class="form-label"
+            >Select QR Image (PNG, JPG, JFIF, WebP, max 5MB)</label
+          >
           <input
             id="adminGcashQrInput"
             type="file"
-            accept="image/png,image/jpeg,image/webp,.jfif"
+            accept="image/png,image/jpeg,image/webp"
             class="form-input"
             @change="handleQrFileChange"
           />
@@ -550,7 +592,7 @@ async function toggleStaffStatus(staff) {
 }
 
 .admin-table tr:hover td {
-  background-color: #FAF8F5;
+  background-color: #faf8f5;
 }
 
 .font-bold {
@@ -665,18 +707,31 @@ async function toggleStaffStatus(staff) {
 }
 
 .shimmer {
-  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #f8fafc 50%, #f1f5f9 60%, #e2e8f0 100%);
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 40%,
+    #f8fafc 50%,
+    #f1f5f9 60%,
+    #e2e8f0 100%
+  );
   background-size: 200% 100%;
   animation: admin-shimmer 1.6s linear infinite;
 }
 
 @keyframes admin-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer { animation: none; }
+  .shimmer {
+    animation: none;
+  }
 }
 
 .skel-line {
@@ -684,11 +739,21 @@ async function toggleStaffStatus(staff) {
   border-radius: var(--radius-sm, 4px);
 }
 
-.skel-w-sm { width: 72px; }
-.skel-w-md { width: 120px; }
-.skel-w-lg { width: 180px; }
-.skel-w-xl { width: 240px; }
-.skel-ml-auto { margin-left: auto; }
+.skel-w-sm {
+  width: 72px;
+}
+.skel-w-md {
+  width: 120px;
+}
+.skel-w-lg {
+  width: 180px;
+}
+.skel-w-xl {
+  width: 240px;
+}
+.skel-ml-auto {
+  margin-left: auto;
+}
 
 .admin-header-actions {
   display: flex;
@@ -709,7 +774,7 @@ async function toggleStaffStatus(staff) {
   justify-content: center;
   min-height: 220px;
   padding: var(--space-4);
-  background: var(--color-bg-muted);
+  background: var(--color-bg-subtle);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
 }

@@ -13,9 +13,7 @@ const { user, isAuthenticated, isCustomer, fetchUser } = useAuth()
 const isCartDrawerOpen = ref(false)
 
 const showCustomerFooter = computed(
-  () =>
-    !['staff', 'admin'].includes(route.name) &&
-    !['staff', 'admin'].includes(user.value?.role),
+  () => !['staff', 'admin'].includes(route.name) && !['staff', 'admin'].includes(user.value?.role),
 )
 
 const hasFloatingCartBar = computed(

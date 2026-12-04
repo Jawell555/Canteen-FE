@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import BaseModal from '../common/BaseModal.vue'
 import BaseButton from '../common/BaseButton.vue'
 import BaseAlert from '../common/BaseAlert.vue'
+import { api } from '../../services/api'
 
 const props = defineProps({
   isOpen: {
@@ -25,6 +26,7 @@ const rating = ref(5)
 const comments = ref('')
 const isSubmitting = ref(false)
 const isSuccess = ref(false)
+const submitError = ref('')
 
 const starOptions = [1, 2, 3, 4, 5]
 
@@ -32,25 +34,37 @@ function setRating(val) {
   rating.value = val
 }
 
-function handleSubmit() {
+async function handleSubmit() {
+  if (isSubmitting.value) return
+  submitError.value = ''
   isSubmitting.value = true
 
-  setTimeout(() => {
-    isSubmitting.value = false
-    isSuccess.value = true
+  try {
+    const trimmedComments = comments.value.trim()
+    await api.post('/feedback', {
+      order_id: props.orderUuid,
+      rating: rating.value,
+      comments: trimmedComments,
+    })
 
+    isSuccess.value = true
     emit('submitted', {
       orderUuid: props.orderUuid,
       rating: rating.value,
-      comments: comments.value.trim(),
+      comments: trimmedComments,
     })
 
     setTimeout(() => {
       isSuccess.value = false
       comments.value = ''
+      submitError.value = ''
       emit('close')
     }, 1200)
-  }, 500)
+  } catch (err) {
+    submitError.value = err?.message || 'Could not submit feedback right now. Please try again.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -68,8 +82,19 @@ function handleSubmit() {
     </div>
 
     <form v-else class="feedback-form" @submit.prevent="handleSubmit">
+      <BaseAlert
+        v-if="submitError"
+        variant="danger"
+        :dismissible="true"
+        @dismiss="submitError = ''"
+      >
+        {{ submitError }}
+      </BaseAlert>
+
       <BaseAlert variant="info">
-        How was your food and pickup service for {{ queueNumber ? 'order' : 'your' }} <strong>{{ queueNumber || 'order' }}</strong>?
+        How was your food and pickup service for {{ queueNumber ? 'order' : 'your' }}
+        <strong>{{ queueNumber || 'order' }}</strong
+        >?
       </BaseAlert>
 
       <!-- Star Rating Picker (Touch Friendly) -->
@@ -114,12 +139,7 @@ function handleSubmit() {
     </form>
 
     <template #footer>
-      <BaseButton
-        v-if="!isSuccess"
-        variant="ghost"
-        size="md"
-        @click="emit('close')"
-      >
+      <BaseButton v-if="!isSuccess" variant="ghost" size="md" @click="emit('close')">
         Cancel
       </BaseButton>
       <BaseButton
@@ -168,7 +188,7 @@ function handleSubmit() {
   border: none;
   font-size: 36px;
   line-height: 1;
-  color: #D6CFC4;
+  color: #d6cfc4;
   cursor: pointer;
   transition: all 0.15s ease;
   width: 48px;
@@ -179,7 +199,7 @@ function handleSubmit() {
 }
 
 .star-btn.active {
-  color: #F59E0B;
+  color: #f59e0b;
   transform: scale(1.1);
 }
 
@@ -245,4 +265,3 @@ function handleSubmit() {
   margin-top: 4px;
 }
 </style>
-

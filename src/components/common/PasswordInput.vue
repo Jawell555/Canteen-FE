@@ -93,7 +93,9 @@ function handleInput(event) {
   color: var(--color-text-primary);
   background-color: var(--color-bg-subtle);
   outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .password-input:focus {
@@ -122,7 +124,9 @@ function handleInput(event) {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .password-toggle-btn:hover {

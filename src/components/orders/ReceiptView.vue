@@ -139,9 +139,10 @@ function downloadReceiptPng() {
     currentY += 26
     ctx.fillStyle = '#78716C'
     ctx.font = '12px system-ui, sans-serif'
-    const paymentLabel = o.paymentMethod === 'gcash'
-      ? `Payment: GCash (Ref: ${o.referenceNumber || 'N/A'})`
-      : 'Payment: Cash at Counter'
+    const paymentLabel =
+      o.paymentMethod === 'gcash'
+        ? `Payment: GCash (Ref: ${o.referenceNumber || 'N/A'})`
+        : 'Payment: Cash at Counter'
     ctx.fillText(paymentLabel, width - 28, currentY)
 
     // Footer instruction
@@ -177,18 +178,16 @@ function downloadReceiptPng() {
           {{ order.queueNumber }}
         </div>
         <time class="order-date-text tabular-nums">{{ order.createdAt }}</time>
-        <div class="customer-tag">Customer: <strong>{{ order.customerName }}</strong></div>
+        <div class="customer-tag">
+          Customer: <strong>{{ order.customerName }}</strong>
+        </div>
       </header>
 
       <div class="receipt-divider-dashed"></div>
 
       <!-- Receipt Line Items -->
       <section class="receipt-items-list" aria-label="Ordered food items">
-        <div
-          v-for="(item, idx) in order.items"
-          :key="idx"
-          class="receipt-line-item"
-        >
+        <div v-for="(item, idx) in order.items" :key="idx" class="receipt-line-item">
           <div class="item-title-block">
             <span class="item-qty-name">{{ item.quantity }}x {{ item.name }}</span>
             <span v-if="item.custom_notes" class="item-note-text">
@@ -211,11 +210,12 @@ function downloadReceiptPng() {
         </div>
         <div class="payment-method-text">
           <span v-if="order.paymentMethod === 'gcash'">
-            GCash Ref: <strong class="tabular-nums">{{ order.referenceNumber || '902148192031' }}</strong>
+            <template v-if="order.referenceNumber">
+              GCash Ref: <strong class="tabular-nums">{{ order.referenceNumber }}</strong>
+            </template>
+            <template v-else> Payment: <strong>GCash (Proof Uploaded)</strong> </template>
           </span>
-          <span v-else>
-            Payment: <strong>Cash at Counter</strong>
-          </span>
+          <span v-else> Payment: <strong>Cash at Counter</strong> </span>
         </div>
 
         <div class="receipt-footer-notes">
@@ -405,4 +405,3 @@ function downloadReceiptPng() {
   max-width: 420px;
 }
 </style>
-

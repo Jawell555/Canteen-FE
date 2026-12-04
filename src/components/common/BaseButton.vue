@@ -36,11 +36,7 @@ defineEmits(['click'])
     :type="type"
     :disabled="disabled || loading"
     class="base-btn"
-    :class="[
-      `btn-${variant}`,
-      `btn-${size}`,
-      { 'btn-block': block, 'btn-loading': loading }
-    ]"
+    :class="[`btn-${variant}`, `btn-${size}`, { 'btn-block': block, 'btn-loading': loading }]"
     @click="$emit('click', $event)"
   >
     <span v-if="loading" class="spinner" aria-hidden="true"></span>
@@ -61,7 +57,11 @@ defineEmits(['click'])
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease-in-out;
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out,
+    color 0.15s ease-out,
+    transform 0.15s ease-out;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -81,7 +81,7 @@ defineEmits(['click'])
 .btn-sm {
   padding: 6px 12px;
   font-size: 13px;
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .btn-md {
@@ -142,7 +142,7 @@ defineEmits(['click'])
 }
 
 .btn-danger:hover:not(:disabled) {
-  background-color: #B91C1C;
+  background-color: #b91c1c;
 }
 
 .btn-ghost {
@@ -179,4 +179,3 @@ defineEmits(['click'])
   opacity: 0;
 }
 </style>
-

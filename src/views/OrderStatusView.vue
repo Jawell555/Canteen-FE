@@ -50,8 +50,7 @@ function mapOrderData(resData) {
         })
       : new Date().toLocaleDateString(),
     paymentMethod: d.payment_record?.method || d.payment?.method || 'gcash',
-    referenceNumber:
-      d.payment_record?.reference_number || d.payment?.reference_number || '',
+    referenceNumber: d.payment_record?.reference_number || d.payment?.reference_number || '',
     items: (d.order_items || d.items || []).map((it) => ({
       name: it.item_name || it.menu_item?.name || 'Item',
       price: Number(it.unit_price || 0),
@@ -246,9 +245,7 @@ onUnmounted(() => {
     <div v-if="!activeOrderId || (!order && !isLoading)" class="status-card lookup-card">
       <span class="lookup-icon" aria-hidden="true">📋</span>
       <h2 class="lookup-title">Track Your Order</h2>
-      <p class="lookup-sub">
-        Enter the queue number or order ID from your receipt.
-      </p>
+      <p class="lookup-sub">Enter the queue number or order ID from your receipt.</p>
 
       <BaseAlert v-if="lookupError" variant="danger" class="lookup-alert">
         {{ lookupError }}
@@ -283,58 +280,48 @@ onUnmounted(() => {
         variant="warning"
         title="Payment Hold Active"
       >
-        Your meal reservation expires in <strong class="tabular-nums">{{ formattedHoldTime }}</strong>.
+        Your meal reservation expires in
+        <strong class="tabular-nums">{{ formattedHoldTime }}</strong
+        >.
       </BaseAlert>
 
       <!-- Ready for pickup alert if ready -->
-      <BaseAlert
-        v-if="order.status === 'ready'"
-        variant="success"
-        title="Ready for Pickup!"
-      >
-        Your order is ready at the counter. Please show your queue number <strong>{{ order.queueNumber }}</strong>.
+      <BaseAlert v-if="order.status === 'ready'" variant="success" title="Ready for Pickup!">
+        Your order is ready at the counter. Please show your queue number
+        <strong>{{ order.queueNumber }}</strong
+        >.
       </BaseAlert>
 
       <div class="queue-badge-container">
         <span class="queue-label">Daily Queue Number</span>
         <h1 class="queue-number tabular-nums">{{ order.queueNumber }}</h1>
-        <BaseBadge
-          v-if="order.status === 'pending'"
-          variant="pending"
-          size="md"
-        >
+        <BaseBadge v-if="order.status === 'pending'" variant="pending" size="md">
           Pending Payment
         </BaseBadge>
-        <BaseBadge
-          v-else-if="order.status === 'preparing'"
-          variant="preparing"
-          size="md"
-        >
+        <BaseBadge v-else-if="order.status === 'preparing'" variant="preparing" size="md">
           Preparing in Kitchen
         </BaseBadge>
-        <BaseBadge
-          v-else-if="order.status === 'ready'"
-          variant="ready"
-          size="md"
-        >
+        <BaseBadge v-else-if="order.status === 'ready'" variant="ready" size="md">
           Ready for Counter Pickup
         </BaseBadge>
-        <BaseBadge
-          v-else
-          variant="completed"
-          size="md"
-        >
-          Completed
-        </BaseBadge>
+        <BaseBadge v-else variant="completed" size="md"> Completed </BaseBadge>
       </div>
 
       <!-- Step Timeline -->
       <div class="status-timeline" role="progressbar" aria-label="Order status progress">
-        <div class="step" :class="{ completed: ['pending', 'preparing', 'ready', 'completed'].includes(order.status) }">
+        <div
+          class="step"
+          :class="{
+            completed: ['pending', 'preparing', 'ready', 'completed'].includes(order.status),
+          }"
+        >
           <div class="step-dot">✓</div>
           <span class="step-text">Placed</span>
         </div>
-        <div class="step" :class="{ completed: ['preparing', 'ready', 'completed'].includes(order.status) }">
+        <div
+          class="step"
+          :class="{ completed: ['preparing', 'ready', 'completed'].includes(order.status) }"
+        >
           <div class="step-dot">✓</div>
           <span class="step-text">Confirmed</span>
         </div>
@@ -342,7 +329,7 @@ onUnmounted(() => {
           class="step"
           :class="{
             active: order.status === 'preparing',
-            completed: ['ready', 'completed'].includes(order.status)
+            completed: ['ready', 'completed'].includes(order.status),
           }"
         >
           <div class="step-dot">🍳</div>
@@ -352,7 +339,7 @@ onUnmounted(() => {
           class="step"
           :class="{
             active: order.status === 'ready',
-            completed: order.status === 'completed'
+            completed: order.status === 'completed',
           }"
         >
           <div class="step-dot">🍽️</div>
@@ -519,7 +506,10 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 14px;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .lookup-input:focus {

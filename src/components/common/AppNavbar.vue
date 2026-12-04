@@ -31,7 +31,6 @@ const {
 } = useAuth()
 const showCustomerNav = computed(() => user.value?.role !== 'staff' && !isAdmin.value)
 
-
 const isMobileDrawerOpen = ref(false)
 const isAccountMenuOpen = ref(false)
 
@@ -128,11 +127,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
       <!-- Desktop Nav Links (> 640px) -->
       <nav class="nav-links desktop-nav" aria-label="Main Navigation">
         <template v-if="showCustomerNav">
-          <router-link
-            to="/"
-            class="nav-link"
-            :class="{ active: currentRouteName === 'menu' }"
-          >
+          <router-link to="/" class="nav-link" :class="{ active: currentRouteName === 'menu' }">
             Menu
           </router-link>
           <router-link
@@ -203,83 +198,61 @@ watch(isMobileDrawerOpen, (isOpen) => {
       </nav>
 
       <div class="navbar-actions">
-        
-<!-- ACCOUNT DROPDOWN - LOGGED IN USERS -->
-<div v-if="isAuthenticated" class="account-dropdown">
+        <!-- ACCOUNT DROPDOWN - LOGGED IN USERS -->
+        <div v-if="isAuthenticated" class="account-dropdown">
+          <button
+            type="button"
+            class="user-chip account-trigger"
+            :aria-expanded="isAccountMenuOpen"
+            aria-haspopup="true"
+            @click="toggleAccountMenu"
+          >
+            <span class="user-role-badge" :class="user?.role">
+              {{ user?.role }}
+            </span>
 
-  <button
-    type="button"
-    class="user-chip account-trigger"
-    :aria-expanded="isAccountMenuOpen"
-    aria-haspopup="true"
-    @click="toggleAccountMenu"
-  >
-    <span class="user-role-badge" :class="user?.role">
-      {{ user?.role }}
-    </span>
+            <span class="user-name-text">
+              {{ user?.name?.split(' ')[0] }}
+            </span>
 
-    <span class="user-name-text">
-      {{ user?.name?.split(' ')[0] }}
-    </span>
+            <span class="dropdown-arrow" :class="{ rotated: isAccountMenuOpen }"> ▾ </span>
+          </button>
 
-    <span class="dropdown-arrow" :class="{ rotated: isAccountMenuOpen }">
-      ▾
-    </span>
-  </button>
+          <Transition name="dropdown">
+            <div v-if="isAccountMenuOpen" class="account-menu">
+              <div class="account-menu-header">
+                <strong>{{ user?.name }}</strong>
+                <span>{{ user?.email }}</span>
+              </div>
 
-  <Transition name="dropdown">
-    <div v-if="isAccountMenuOpen" class="account-menu">
+              <div class="account-menu-divider"></div>
 
-      <div class="account-menu-header">
-        <strong>{{ user?.name }}</strong>
-        <span>{{ user?.email }}</span>
-      </div>
+              <router-link to="/profile" class="account-menu-item" @click="closeAccountMenu">
+                <span>👤</span>
+                Profile
+              </router-link>
 
-      <div class="account-menu-divider"></div>
+              <router-link to="/settings" class="account-menu-item" @click="closeAccountMenu">
+                <span>⚙️</span>
+                Settings
+              </router-link>
 
-      <router-link
-        to="/profile"
-        class="account-menu-item"
-        @click="closeAccountMenu"
-      >
-        <span>👤</span>
-        Profile
-      </router-link>
+              <div class="account-menu-divider"></div>
 
-      <router-link
-        to="/settings"
-        class="account-menu-item"
-        @click="closeAccountMenu"
-      >
-        <span>⚙️</span>
-        Settings
-      </router-link>
+              <button
+                type="button"
+                class="account-menu-item logout-menu-item"
+                @click="handleLogout"
+              >
+                <span>↪</span>
+                Logout
+              </button>
+            </div>
+          </Transition>
+        </div>
 
-      <div class="account-menu-divider"></div>
-
-      <button
-        type="button"
-        class="account-menu-item logout-menu-item"
-        @click="handleLogout"
-      >
-        <span>↪</span>
-        Logout
-      </button>
-
-    </div>
-  </Transition>
-</div>
-
-<!-- SIGN IN - GUEST USERS -->
-<button
-  v-else
-  type="button"
-  class="login-btn"
-  @click="openLoginModal"
->
-  Sign In
-</button>
-
+        <!-- SIGN IN - GUEST USERS -->
+        <button v-else type="button" class="login-btn" @click="openLoginModal">Sign In</button>
 
         <button
           v-if="showCustomerNav"
@@ -353,10 +326,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
               </div>
 
               <span class="drawer-section-label">Order & Account</span>
-              
-              
-              <nav class="drawer-nav" aria-label="Mobile Main Navigation">
 
+              <nav class="drawer-nav" aria-label="Mobile Main Navigation">
                 <!-- Menu: Available to Guests and Customers -->
                 <router-link
                   v-if="showCustomerNav"
@@ -383,7 +354,6 @@ watch(isMobileDrawerOpen, (isOpen) => {
 
                 <!-- Profile and Settings: Logged-in Users Only -->
                 <template v-if="isAuthenticated">
-
                   <router-link
                     to="/profile"
                     class="drawer-nav-item"
@@ -403,11 +373,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
                     <span class="nav-icon" aria-hidden="true">⚙️</span>
                     <span>Settings</span>
                   </router-link>
-
                 </template>
-
               </nav>
-
 
               <template v-if="user?.role === 'staff' || isAdmin">
                 <div class="drawer-divider"></div>
@@ -509,8 +476,6 @@ watch(isMobileDrawerOpen, (isOpen) => {
 </template>
 
 <style scoped>
-
-
 /* ACCOUNT DROPDOWN */
 .account-dropdown {
   position: relative;
@@ -606,7 +571,9 @@ watch(isMobileDrawerOpen, (isOpen) => {
 /* DROPDOWN ANIMATION */
 .dropdown-enter-active,
 .dropdown-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
 
 .dropdown-enter-from,
@@ -1121,10 +1088,9 @@ watch(isMobileDrawerOpen, (isOpen) => {
 
 /* Responsive Media Queries */
 @media (max-width: 640px) {
-
-    .account-dropdown {
+  .account-dropdown {
     display: none;
-}
+  }
   .hamburger-btn {
     display: flex;
   }

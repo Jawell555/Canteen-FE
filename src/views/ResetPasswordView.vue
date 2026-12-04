@@ -10,7 +10,11 @@ const router = useRouter()
 const { resetPassword, isLoading } = useAuth()
 
 const token = computed(() => String(route.query.token || '').trim())
-const email = computed(() => String(route.query.email || '').trim().toLowerCase())
+const email = computed(() =>
+  String(route.query.email || '')
+    .trim()
+    .toLowerCase(),
+)
 const hasValidLinkParams = computed(() => Boolean(token.value && email.value))
 
 const password = ref('')
@@ -32,7 +36,8 @@ async function handleResetPassword() {
   successMessage.value = ''
 
   if (!hasValidLinkParams.value) {
-    errorMessage.value = 'This password reset link is invalid or incomplete. Please request a new one.'
+    errorMessage.value =
+      'This password reset link is invalid or incomplete. Please request a new one.'
     return
   }
 
@@ -82,23 +87,15 @@ function goHome() {
           {{ isCompleted ? 'Password Updated' : 'Reset Your Password' }}
         </h1>
         <p class="reset-sub">
-          <template v-if="isCompleted">
-            Your Canteena account password has been changed.
-          </template>
+          <template v-if="isCompleted"> Your Canteena account password has been changed. </template>
           <template v-else-if="hasValidLinkParams">
             Enter and confirm your new password for <strong>{{ email }}</strong>
           </template>
-          <template v-else>
-            This password reset link is missing required details.
-          </template>
+          <template v-else> This password reset link is missing required details. </template>
         </p>
       </div>
 
-      <BaseAlert
-        v-if="!hasValidLinkParams && !isCompleted"
-        variant="danger"
-        class="mb-4"
-      >
+      <BaseAlert v-if="!hasValidLinkParams && !isCompleted" variant="danger" class="mb-4">
         Invalid or incomplete password reset link. Please return to the site and request a new
         confirmation email.
       </BaseAlert>
@@ -113,11 +110,7 @@ function goHome() {
         {{ errorMessage }}
       </BaseAlert>
 
-      <BaseAlert
-        v-if="successMessage"
-        variant="success"
-        class="mb-4"
-      >
+      <BaseAlert v-if="successMessage" variant="success" class="mb-4">
         {{ successMessage }}
       </BaseAlert>
 
@@ -214,21 +207,21 @@ function goHome() {
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full);
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-bg-subtle);
   font-size: 24px;
   margin-bottom: var(--space-3);
 }
 
 .reset-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--font-size-xl, 20px);
   font-weight: 800;
-  color: var(--color-text-main);
+  color: var(--color-text-primary);
 }
 
 .reset-sub {
   margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm, 13px);
   color: var(--color-text-muted);
   line-height: 1.5;
   word-break: break-word;
@@ -247,19 +240,19 @@ function goHome() {
 }
 
 .form-label {
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm, 13px);
   font-weight: 600;
-  color: var(--color-text-main);
+  color: var(--color-text-primary);
 }
 
 .form-input {
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  font-size: var(--text-base);
+  font-size: var(--font-size-base, 15px);
   font-family: inherit;
-  color: var(--color-text-main);
-  background-color: var(--color-bg-muted);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-subtle);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   transition: all 0.15s ease;
@@ -268,8 +261,8 @@ function goHome() {
 .form-input:focus {
   outline: none;
   background-color: var(--color-bg-surface);
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-tint);
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-subtle);
 }
 
 .reset-footer {

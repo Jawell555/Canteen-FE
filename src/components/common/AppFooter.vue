@@ -1,5 +1,4 @@
-<script setup>
-</script>
+<script setup></script>
 
 <template>
   <footer class="app-footer">
@@ -14,9 +13,7 @@
               <span class="footer-brand-sub">Campus Bites</span>
             </div>
           </router-link>
-          <p class="footer-tagline">
-            Your convenient campus canteen ordering experience.
-          </p>
+          <p class="footer-tagline">Your convenient campus canteen ordering experience.</p>
         </div>
 
         <!-- B. Quick Links -->
@@ -74,7 +71,7 @@
 
 <style scoped>
 .app-footer {
-  background-color: #4A1C0E;
+  background-color: #4a1c0e;
   background-color: color-mix(in srgb, var(--color-primary-active) 62%, var(--color-text-primary));
   color: var(--color-text-inverse);
   border-top: 3px solid var(--color-primary-base);
@@ -175,7 +172,9 @@
   color: rgba(253, 251, 247, 0.88);
   text-decoration: none;
   padding: 2px 0;
-  transition: color 0.15s ease, transform 0.15s ease;
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .footer-link:hover {

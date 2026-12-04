@@ -368,6 +368,11 @@ ASALocalRun/
 .vshistory/
 
 # BeatPulse healthcheck temp database
+
+# Environment files
+.env
+.env.*
+!.env.example
 healthchecksdb
 
 # Backup folder for Package Reference Convert tool in Visual Studio 2017

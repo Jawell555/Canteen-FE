@@ -59,32 +59,16 @@ function handleVoidExpired() {
         <time class="order-time tabular-nums">{{ formattedOrderTime }}</time>
       </div>
 
-      <BaseBadge
-        v-if="order.status === 'pending' && isHoldExpired"
-        variant="danger"
-        size="md"
-      >
+      <BaseBadge v-if="order.status === 'pending' && isHoldExpired" variant="danger" size="md">
         Expired
       </BaseBadge>
-      <BaseBadge
-        v-else-if="order.status === 'pending'"
-        variant="pending"
-        size="md"
-      >
+      <BaseBadge v-else-if="order.status === 'pending'" variant="pending" size="md">
         Hold ({{ formattedHoldRemaining }})
       </BaseBadge>
-      <BaseBadge
-        v-else-if="order.status === 'preparing'"
-        variant="preparing"
-        size="md"
-      >
+      <BaseBadge v-else-if="order.status === 'preparing'" variant="preparing" size="md">
         Cooking
       </BaseBadge>
-      <BaseBadge
-        v-else-if="order.status === 'ready'"
-        variant="ready"
-        size="md"
-      >
+      <BaseBadge v-else-if="order.status === 'ready'" variant="ready" size="md">
         Ready at Counter
       </BaseBadge>
     </header>
@@ -97,11 +81,7 @@ function handleVoidExpired() {
 
     <!-- Items List with Highlighted Notes -->
     <div class="items-list">
-      <div
-        v-for="(item, idx) in order.items"
-        :key="idx"
-        class="order-item-line"
-      >
+      <div v-for="(item, idx) in order.items" :key="idx" class="order-item-line">
         <div class="item-name-qty">
           <span class="item-qty tabular-nums">{{ item.quantity }}x</span>
           <span class="item-name">{{ item.name }}</span>
@@ -117,9 +97,7 @@ function handleVoidExpired() {
       <span v-if="order.payment?.method === 'gcash'" class="payment-method-chip gcash">
         📱 GCash: {{ order.payment.status === 'verified' ? 'Verified' : 'Unverified' }}
       </span>
-      <span v-else class="payment-method-chip cash">
-        💵 Cash at Counter
-      </span>
+      <span v-else class="payment-method-chip cash"> 💵 Cash at Counter </span>
     </div>
 
     <!-- Operational Touch Actions (>= 48px height) -->
@@ -197,7 +175,9 @@ function handleVoidExpired() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  transition: box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .order-queue-card.is-expired {
@@ -287,8 +267,8 @@ function handleVoidExpired() {
 .order-note-alert {
   font-size: 12px;
   font-weight: 700;
-  color: #B45309;
-  background-color: #FEF3C7;
+  color: #b45309;
+  background-color: #fef3c7;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   margin-top: 2px;
@@ -307,8 +287,8 @@ function handleVoidExpired() {
 }
 
 .payment-method-chip.gcash {
-  background-color: #EFF6FF;
-  color: #1D4ED8;
+  background-color: #eff6ff;
+  color: #1d4ed8;
 }
 
 .payment-method-chip.cash {
@@ -337,7 +317,7 @@ function handleVoidExpired() {
   background-color: var(--status-preparing-accent);
 }
 .ready-action-btn:hover {
-  background-color: #C2410C;
+  background-color: #c2410c;
 }
 
 .handover-action-btn {
@@ -347,4 +327,3 @@ function handleVoidExpired() {
   background-color: #166534;
 }
 </style>
-

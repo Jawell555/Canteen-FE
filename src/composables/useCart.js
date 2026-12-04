@@ -415,7 +415,9 @@ async function updateQuantity(cartItemId, newQuantity) {
     }
 
     try {
-      const res = await api.patch(`/customer/cart/items/${current.id}`, { quantity: current.quantity })
+      const res = await api.patch(`/customer/cart/items/${current.id}`, {
+        quantity: current.quantity,
+      })
       applyServerCart(res.data)
     } catch (err) {
       setCartError(err.message || 'Could not update item quantity.')
@@ -496,7 +498,8 @@ async function removeItem(cartItemId) {
       try {
         const latestRes = await api.get('/customer/cart', { skipDedup: true })
         const match = (latestRes.data?.items || []).find(
-          (i) => i.menu_item_id === capturedMenuId && (i.custom_notes || '').trim() === capturedNotes,
+          (i) =>
+            i.menu_item_id === capturedMenuId && (i.custom_notes || '').trim() === capturedNotes,
         )
         targetId = match?.id ?? null
       } catch {

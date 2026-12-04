@@ -10,6 +10,14 @@ const error = ref(null)
 const isLoginModalOpen = ref(false)
 const isRegisterModalOpen = ref(false)
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('canteena:auth-expired', () => {
+    user.value = null
+    token.value = null
+    error.value = 'Your session has expired. Please sign in again.'
+  })
+}
+
 export function useAuth() {
   const isAuthenticated = computed(() => !!token.value)
   const role = computed(() => user.value?.role || 'guest')
@@ -243,4 +251,3 @@ export function useAuth() {
 }
 
 export default useAuth
-

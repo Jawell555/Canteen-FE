@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
+import BaseAlert from '../components/common/BaseAlert.vue'
 import OrderQueueCard from '../components/staff/OrderQueueCard.vue'
 import PaymentProofModal from '../components/staff/PaymentProofModal.vue'
 import ConfirmModal from '../components/common/ConfirmModal.vue'
@@ -17,6 +18,8 @@ const {
   isLoading,
   isLoadingMenu,
   isPolling,
+  actionError,
+  clearActionError,
   pendingOrders,
   preparingOrders,
   readyOrders,
@@ -69,10 +72,7 @@ async function confirmVoidOrder() {
   if (!pendingVoidOrder.value || isVoidingOrder.value) return
   isVoidingOrder.value = true
   try {
-    await cancelOrder(
-      pendingVoidOrder.value.order_uuid,
-      'Expired hold voided by kitchen staff',
-    )
+    await cancelOrder(pendingVoidOrder.value.order_uuid, 'Expired hold voided by kitchen staff')
   } finally {
     isVoidingOrder.value = false
     pendingVoidOrder.value = null
@@ -98,215 +98,263 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 <template>
   <div class="staff-dashboard">
     <!-- Read-Only Banner for Unauthenticated / Non-Staff Users -->
-    <div v-if="!isAuthenticated || (!isStaff && !isAdmin)" class="staff-auth-banner" style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <span style="font-size: 20px;">ℹ️</span>
-        <span style="color: #1e40af; font-size: 13px; font-weight: 600;">Viewing Kitchen Queue in preview mode. Sign in with kitchen staff credentials to verify payments and advance statuses live.</span>
+    <div
+      v-if="!isAuthenticated || (!isStaff && !isAdmin)"
+      class="staff-auth-banner"
+      style="
+        background: #eff6ff;
+        border: 1.5px solid #bfdbfe;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      "
+    >
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span style="font-size: 20px">ℹ️</span>
+        <span style="color: #1e40af; font-size: 13px; font-weight: 600"
+          >Viewing Kitchen Queue in preview mode. Sign in with kitchen staff credentials to verify
+          payments and advance statuses live.</span
+        >
       </div>
-      <router-link to="/staff" style="background: #2563eb; color: white; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none;">
+      <router-link
+        to="/staff"
+        style="
+          background: #2563eb;
+          color: white;
+          padding: 6px 14px;
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 700;
+          text-decoration: none;
+        "
+      >
         Sign In as Staff
       </router-link>
     </div>
 
     <template v-if="activeTab === 'queue'">
+      <BaseAlert
+        v-if="actionError"
+        variant="danger"
+        title="Action Failed"
+        :dismissible="true"
+        style="margin-bottom: 16px"
+        @dismiss="clearActionError"
+      >
+        {{ actionError }}
+      </BaseAlert>
+
       <!-- Operational Header (Touchscreen Friendly) -->
-    <header class="staff-header">
-      <div class="header-left">
-        <h1 class="staff-title">Kitchen & Counter Queue</h1>
-        <div class="queue-meta">
-          <span class="active-pulse" :class="{ paused: !isPolling }"></span>
-          <span class="meta-status">
-            {{ isPolling ? 'Live Polling (5s interval)' : 'Polling Paused' }}
-          </span>
-          <button
-            type="button"
-            class="toggle-polling-btn"
-            @click="togglePolling"
+      <header class="staff-header">
+        <div class="header-left">
+          <h1 class="staff-title">Kitchen & Counter Queue</h1>
+          <div class="queue-meta">
+            <span class="active-pulse" :class="{ paused: !isPolling }"></span>
+            <span class="meta-status">
+              {{ isPolling ? 'Live Polling (5s interval)' : 'Polling Paused' }}
+            </span>
+            <button type="button" class="toggle-polling-btn" @click="togglePolling">
+              {{ isPolling ? 'Pause' : 'Resume' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Sold-Out Strip for Rush Hours -->
+        <div
+          class="sold-out-strip"
+          aria-label="Rush hour quick sold-out toggles"
+          :aria-busy="isLoadingMenu"
+        >
+          <span class="strip-label">⚡ Rush Sold-Out:</span>
+          <template v-if="isLoadingMenu">
+            <div v-for="n in 4" :key="'pill-skel-' + n" class="skeleton-pill shimmer"></div>
+          </template>
+          <span v-else-if="menuItems.length === 0" class="strip-empty"
+            >No menu items available</span
           >
-            {{ isPolling ? 'Pause' : 'Resume' }}
+          <button
+            v-else
+            v-for="item in menuItems"
+            :key="item.id"
+            type="button"
+            class="quick-toggle touch-target-staff"
+            :class="{ 'sold-out': item.isSoldOut }"
+            @click="toggleSoldOut(item.id)"
+          >
+            {{ item.emoji }} {{ item.name }}
+            <span class="stock-sub tabular-nums"
+              >({{ item.isSoldOut ? 'Unavailable' : item.stock }})</span
+            >
           </button>
         </div>
-      </div>
+      </header>
 
-      <!-- Quick Sold-Out Strip for Rush Hours -->
-      <div class="sold-out-strip" aria-label="Rush hour quick sold-out toggles" :aria-busy="isLoadingMenu">
-        <span class="strip-label">⚡ Rush Sold-Out:</span>
-        <template v-if="isLoadingMenu">
-          <div v-for="n in 4" :key="'pill-skel-' + n" class="skeleton-pill shimmer"></div>
-        </template>
-        <span v-else-if="menuItems.length === 0" class="strip-empty">No menu items available</span>
-        <button
-          v-else
-          v-for="item in menuItems"
-          :key="item.id"
-          type="button"
-          class="quick-toggle touch-target-staff"
-          :class="{ 'sold-out': item.isSoldOut }"
-          @click="toggleSoldOut(item.id)"
-        >
-          {{ item.emoji }} {{ item.name }}
-          <span class="stock-sub tabular-nums">({{ item.isSoldOut ? 'Unavailable' : item.stock }})</span>
-        </button>
-      </div>
-    </header>
+      <!-- 3-Column Kanban Board (Operate Mode: 1024px+ Tablet Landscape) -->
+      <main class="kanban-grid">
+        <!-- Column 1: Pending Payment & Hold Verification -->
+        <section class="kanban-col" :aria-busy="isLoading">
+          <header class="col-header pending-header">
+            <span class="col-title">1. Pending Payment</span>
+            <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.pending }}</span>
+          </header>
 
-    <!-- 3-Column Kanban Board (Operate Mode: 1024px+ Tablet Landscape) -->
-    <main class="kanban-grid">
-      <!-- Column 1: Pending Payment & Hold Verification -->
-      <section class="kanban-col" :aria-busy="isLoading">
-        <header class="col-header pending-header">
-          <span class="col-title">1. Pending Payment</span>
-          <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.pending }}</span>
-        </header>
-
-        <div class="cards-list">
-          <template v-if="isLoading">
-            <div v-for="n in 2" :key="'pending-skel-' + n" class="queue-skeleton-card">
-              <div class="skel-top-row">
-                <div class="skel-stack">
-                  <div class="skel-line skel-queue-no shimmer"></div>
-                  <div class="skel-line skel-time shimmer"></div>
+          <div class="cards-list">
+            <template v-if="isLoading">
+              <div v-for="n in 2" :key="'pending-skel-' + n" class="queue-skeleton-card">
+                <div class="skel-top-row">
+                  <div class="skel-stack">
+                    <div class="skel-line skel-queue-no shimmer"></div>
+                    <div class="skel-line skel-time shimmer"></div>
+                  </div>
+                  <div class="skel-line skel-badge shimmer"></div>
                 </div>
-                <div class="skel-line skel-badge shimmer"></div>
-              </div>
-              <div class="skel-customer-row">
-                <div class="skel-line skel-name shimmer"></div>
-                <div class="skel-line skel-price shimmer"></div>
-              </div>
-              <div class="skel-items">
-                <div class="skel-line skel-item-1 shimmer"></div>
-                <div class="skel-line skel-item-2 shimmer"></div>
-              </div>
-              <div class="skel-line skel-chip shimmer"></div>
-              <div class="skel-actions">
-                <div class="skel-line skel-btn-sm shimmer"></div>
-                <div class="skel-line skel-btn-lg shimmer"></div>
-              </div>
-            </div>
-          </template>
-          <div v-else-if="pendingOrders.length === 0" class="empty-column-state">
-            <span>✨ No pending orders</span>
-          </div>
-          <OrderQueueCard
-            v-else
-            v-for="order in pendingOrders"
-            :key="order.order_uuid"
-            :order="order"
-            @advance-status="handleAdvanceStatus"
-            @view-proof="handleViewProof"
-            @void-order="handleVoidOrder"
-          />
-        </div>
-      </section>
-
-      <!-- Column 2: Preparing / Cooking -->
-      <section class="kanban-col" :aria-busy="isLoading">
-        <header class="col-header preparing-header">
-          <span class="col-title">2. Cooking in Kitchen</span>
-          <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.preparing }}</span>
-        </header>
-
-        <div class="cards-list">
-          <template v-if="isLoading">
-            <div v-for="n in 2" :key="'preparing-skel-' + n" class="queue-skeleton-card">
-              <div class="skel-top-row">
-                <div class="skel-stack">
-                  <div class="skel-line skel-queue-no shimmer"></div>
-                  <div class="skel-line skel-time shimmer"></div>
+                <div class="skel-customer-row">
+                  <div class="skel-line skel-name shimmer"></div>
+                  <div class="skel-line skel-price shimmer"></div>
                 </div>
-                <div class="skel-line skel-badge shimmer"></div>
-              </div>
-              <div class="skel-customer-row">
-                <div class="skel-line skel-name shimmer"></div>
-                <div class="skel-line skel-price shimmer"></div>
-              </div>
-              <div class="skel-items">
-                <div class="skel-line skel-item-1 shimmer"></div>
-                <div class="skel-line skel-item-2 shimmer"></div>
-              </div>
-              <div class="skel-line skel-chip shimmer"></div>
-              <div class="skel-actions">
-                <div class="skel-line skel-btn-full shimmer"></div>
-              </div>
-            </div>
-          </template>
-          <div v-else-if="preparingOrders.length === 0" class="empty-column-state">
-            <span>🍳 Kitchen queue clear</span>
-          </div>
-          <OrderQueueCard
-            v-else
-            v-for="order in preparingOrders"
-            :key="order.order_uuid"
-            :order="order"
-            @advance-status="handleAdvanceStatus"
-          />
-        </div>
-      </section>
-
-      <!-- Column 3: Ready for Pickup -->
-      <section class="kanban-col" :aria-busy="isLoading">
-        <header class="col-header ready-header">
-          <span class="col-title">3. Ready for Counter Pickup</span>
-          <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.ready }}</span>
-        </header>
-
-        <div class="cards-list">
-          <template v-if="isLoading">
-            <div v-for="n in 2" :key="'ready-skel-' + n" class="queue-skeleton-card">
-              <div class="skel-top-row">
-                <div class="skel-stack">
-                  <div class="skel-line skel-queue-no shimmer"></div>
-                  <div class="skel-line skel-time shimmer"></div>
+                <div class="skel-items">
+                  <div class="skel-line skel-item-1 shimmer"></div>
+                  <div class="skel-line skel-item-2 shimmer"></div>
                 </div>
-                <div class="skel-line skel-badge shimmer"></div>
+                <div class="skel-line skel-chip shimmer"></div>
+                <div class="skel-actions">
+                  <div class="skel-line skel-btn-sm shimmer"></div>
+                  <div class="skel-line skel-btn-lg shimmer"></div>
+                </div>
               </div>
-              <div class="skel-customer-row">
-                <div class="skel-line skel-name shimmer"></div>
-                <div class="skel-line skel-price shimmer"></div>
-              </div>
-              <div class="skel-items">
-                <div class="skel-line skel-item-1 shimmer"></div>
-              </div>
-              <div class="skel-line skel-chip shimmer"></div>
-              <div class="skel-actions">
-                <div class="skel-line skel-btn-full shimmer"></div>
-              </div>
+            </template>
+            <div v-else-if="pendingOrders.length === 0" class="empty-column-state">
+              <span>✨ No pending orders</span>
             </div>
-          </template>
-          <div v-else-if="readyOrders.length === 0" class="empty-column-state">
-            <span>🍽️ No items waiting at counter</span>
+            <OrderQueueCard
+              v-else
+              v-for="order in pendingOrders"
+              :key="order.order_uuid"
+              :order="order"
+              @advance-status="handleAdvanceStatus"
+              @view-proof="handleViewProof"
+              @void-order="handleVoidOrder"
+            />
           </div>
-          <OrderQueueCard
-            v-else
-            v-for="order in readyOrders"
-            :key="order.order_uuid"
-            :order="order"
-            @advance-status="handleAdvanceStatus"
-          />
-        </div>
-      </section>
-    </main>
+        </section>
 
-    <!-- GCash Payment Proof Inspection Modal -->
-    <PaymentProofModal
-      :is-open="isProofModalOpen"
-      :order="selectedProofOrder"
-      @close="handleCloseProofModal"
-      @verify="handleVerifyPayment"
-      @reject="handleRejectPayment"
-    />
+        <!-- Column 2: Preparing / Cooking -->
+        <section class="kanban-col" :aria-busy="isLoading">
+          <header class="col-header preparing-header">
+            <span class="col-title">2. Cooking in Kitchen</span>
+            <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.preparing }}</span>
+          </header>
 
-    <!-- Void Expired Order Confirmation Modal -->
-    <ConfirmModal
-      :is-open="Boolean(pendingVoidOrder)"
-      title="Void Expired Order"
-      :message="pendingVoidOrder ? `Void order ${pendingVoidOrder.queue_number} for ${pendingVoidOrder.customer_name} and release its reserved stock back to the menu?` : ''"
-      confirm-label="Void & Release Stock"
-      confirm-variant="danger"
-      :is-loading="isVoidingOrder"
-      @confirm="confirmVoidOrder"
-      @cancel="closeVoidModal"
-    />
+          <div class="cards-list">
+            <template v-if="isLoading">
+              <div v-for="n in 2" :key="'preparing-skel-' + n" class="queue-skeleton-card">
+                <div class="skel-top-row">
+                  <div class="skel-stack">
+                    <div class="skel-line skel-queue-no shimmer"></div>
+                    <div class="skel-line skel-time shimmer"></div>
+                  </div>
+                  <div class="skel-line skel-badge shimmer"></div>
+                </div>
+                <div class="skel-customer-row">
+                  <div class="skel-line skel-name shimmer"></div>
+                  <div class="skel-line skel-price shimmer"></div>
+                </div>
+                <div class="skel-items">
+                  <div class="skel-line skel-item-1 shimmer"></div>
+                  <div class="skel-line skel-item-2 shimmer"></div>
+                </div>
+                <div class="skel-line skel-chip shimmer"></div>
+                <div class="skel-actions">
+                  <div class="skel-line skel-btn-full shimmer"></div>
+                </div>
+              </div>
+            </template>
+            <div v-else-if="preparingOrders.length === 0" class="empty-column-state">
+              <span>🍳 Kitchen queue clear</span>
+            </div>
+            <OrderQueueCard
+              v-else
+              v-for="order in preparingOrders"
+              :key="order.order_uuid"
+              :order="order"
+              @advance-status="handleAdvanceStatus"
+            />
+          </div>
+        </section>
+
+        <!-- Column 3: Ready for Pickup -->
+        <section class="kanban-col" :aria-busy="isLoading">
+          <header class="col-header ready-header">
+            <span class="col-title">3. Ready for Counter Pickup</span>
+            <span class="col-count tabular-nums">{{ isLoading ? '–' : counts.ready }}</span>
+          </header>
+
+          <div class="cards-list">
+            <template v-if="isLoading">
+              <div v-for="n in 2" :key="'ready-skel-' + n" class="queue-skeleton-card">
+                <div class="skel-top-row">
+                  <div class="skel-stack">
+                    <div class="skel-line skel-queue-no shimmer"></div>
+                    <div class="skel-line skel-time shimmer"></div>
+                  </div>
+                  <div class="skel-line skel-badge shimmer"></div>
+                </div>
+                <div class="skel-customer-row">
+                  <div class="skel-line skel-name shimmer"></div>
+                  <div class="skel-line skel-price shimmer"></div>
+                </div>
+                <div class="skel-items">
+                  <div class="skel-line skel-item-1 shimmer"></div>
+                </div>
+                <div class="skel-line skel-chip shimmer"></div>
+                <div class="skel-actions">
+                  <div class="skel-line skel-btn-full shimmer"></div>
+                </div>
+              </div>
+            </template>
+            <div v-else-if="readyOrders.length === 0" class="empty-column-state">
+              <span>🍽️ No items waiting at counter</span>
+            </div>
+            <OrderQueueCard
+              v-else
+              v-for="order in readyOrders"
+              :key="order.order_uuid"
+              :order="order"
+              @advance-status="handleAdvanceStatus"
+            />
+          </div>
+        </section>
+      </main>
+
+      <!-- GCash Payment Proof Inspection Modal -->
+      <PaymentProofModal
+        :is-open="isProofModalOpen"
+        :order="selectedProofOrder"
+        @close="handleCloseProofModal"
+        @verify="handleVerifyPayment"
+        @reject="handleRejectPayment"
+      />
+
+      <!-- Void Expired Order Confirmation Modal -->
+      <ConfirmModal
+        :is-open="Boolean(pendingVoidOrder)"
+        title="Void Expired Order"
+        :message="
+          pendingVoidOrder
+            ? `Void order ${pendingVoidOrder.queue_number} for ${pendingVoidOrder.customer_name} and release its reserved stock back to the menu?`
+            : ''
+        "
+        confirm-label="Void & Release Stock"
+        confirm-variant="danger"
+        :is-loading="isVoidingOrder"
+        @confirm="confirmVoidOrder"
+        @cancel="closeVoidModal"
+      />
     </template>
 
     <section v-else-if="activeTab === 'menu'">
@@ -373,7 +421,10 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   cursor: pointer;
   font-weight: 600;
   color: var(--color-text-secondary);
-  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .toggle-polling-btn:active {
@@ -421,7 +472,10 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   cursor: pointer;
   background-color: var(--color-bg-subtle);
   color: var(--color-text-primary);
-  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
   display: inline-flex;
   align-items: center;
   gap: 6px;
