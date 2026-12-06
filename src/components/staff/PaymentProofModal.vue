@@ -64,6 +64,12 @@ function handleConfirmReject() {
         </div>
       </div>
 
+      <!-- GCash Reference Number (if provided) -->
+      <div v-if="order.payment?.reference_number" class="ref-box">
+        <span class="ref-label">Customer GCash Reference No.</span>
+        <span class="ref-number tabular-nums">{{ order.payment.reference_number }}</span>
+      </div>
+
       <!-- Proof Screenshot Display -->
       <div class="screenshot-container">
         <span class="screenshot-label">Uploaded Screenshot Proof:</span>

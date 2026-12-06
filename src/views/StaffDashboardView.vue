@@ -4,6 +4,9 @@ import { useRoute } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import OrderQueueCard from '../components/staff/OrderQueueCard.vue'
 import PaymentProofModal from '../components/staff/PaymentProofModal.vue'
+import CashPaymentModal from '../components/staff/CashPaymentModal.vue'
+import CancelOrderModal from '../components/staff/CancelOrderModal.vue'
+import EditOrderItemsModal from '../components/staff/EditOrderItemsModal.vue'
 import ConfirmModal from '../components/common/ConfirmModal.vue'
 import AdminMenuManager from '../components/admin/AdminMenuManager.vue'
 import { useStaffQueue } from '../composables/useStaffQueue'
@@ -28,6 +31,7 @@ const {
   confirmPayment,
   rejectPayment,
   cancelOrder,
+  updateOrderItems,
   toggleSoldOut,
   startPolling,
   stopPolling,
@@ -35,6 +39,18 @@ const {
 
 const selectedProofOrder = ref(null)
 const isProofModalOpen = ref(false)
+const selectedCashOrder = ref(null)
+const isCashModalOpen = ref(false)
+const isSubmittingCash = ref(false)
+const cashModalError = ref('')
+const selectedCancelOrder = ref(null)
+const isCancelModalOpen = ref(false)
+const isSubmittingCancel = ref(false)
+const cancelModalError = ref('')
+const selectedEditOrder = ref(null)
+const isEditModalOpen = ref(false)
+const isSubmittingEdit = ref(false)
+const editModalError = ref('')
 const pendingVoidOrder = ref(null)
 const isVoidingOrder = ref(false)
 
@@ -46,6 +62,96 @@ function handleViewProof(order) {
 function handleCloseProofModal() {
   isProofModalOpen.value = false
   selectedProofOrder.value = null
+}
+
+function handleOpenCashModal(order) {
+  selectedCashOrder.value = order
+  cashModalError.value = ''
+  isCashModalOpen.value = true
+}
+
+function handleCloseCashModal() {
+  if (isSubmittingCash.value) return
+  isCashModalOpen.value = false
+  selectedCashOrder.value = null
+  cashModalError.value = ''
+}
+
+async function handleConfirmCashPayment({ orderUuid, cashReceived }) {
+  if (isSubmittingCash.value) return
+  isSubmittingCash.value = true
+  cashModalError.value = ''
+  try {
+    const res = await confirmPayment(orderUuid, cashReceived, { suppressGlobalError: true })
+    if (res?.ok) {
+      isCashModalOpen.value = false
+      selectedCashOrder.value = null
+    } else {
+      cashModalError.value = res?.message || 'Failed to verify cash payment.'
+    }
+  } finally {
+    isSubmittingCash.value = false
+  }
+}
+
+function handleOpenCancelOrderModal(order) {
+  selectedCancelOrder.value = order
+  cancelModalError.value = ''
+  isCancelModalOpen.value = true
+}
+
+function handleCloseCancelOrderModal() {
+  if (isSubmittingCancel.value) return
+  isCancelModalOpen.value = false
+  selectedCancelOrder.value = null
+  cancelModalError.value = ''
+}
+
+async function handleConfirmCancelOrder({ orderUuid, reason }) {
+  if (isSubmittingCancel.value) return
+  isSubmittingCancel.value = true
+  cancelModalError.value = ''
+  try {
+    const res = await cancelOrder(orderUuid, reason, { suppressGlobalError: true })
+    if (res?.ok) {
+      isCancelModalOpen.value = false
+      selectedCancelOrder.value = null
+    } else {
+      cancelModalError.value = res?.message || 'Failed to cancel order.'
+    }
+  } finally {
+    isSubmittingCancel.value = false
+  }
+}
+
+function handleOpenEditOrderModal(order) {
+  selectedEditOrder.value = order
+  editModalError.value = ''
+  isEditModalOpen.value = true
+}
+
+function handleCloseEditOrderModal() {
+  if (isSubmittingEdit.value) return
+  isEditModalOpen.value = false
+  selectedEditOrder.value = null
+  editModalError.value = ''
+}
+
+async function handleSaveEditedOrder({ orderUuid, items, reason }) {
+  if (isSubmittingEdit.value) return
+  isSubmittingEdit.value = true
+  editModalError.value = ''
+  try {
+    const res = await updateOrderItems(orderUuid, items, reason)
+    if (res?.ok) {
+      isEditModalOpen.value = false
+      selectedEditOrder.value = null
+    } else {
+      editModalError.value = res?.message || 'Failed to save order changes.'
+    }
+  } finally {
+    isSubmittingEdit.value = false
+  }
 }
 
 function handleAdvanceStatus({ orderUuid, nextStatus }) {
@@ -238,6 +344,10 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
               :order="order"
               @advance-status="handleAdvanceStatus"
               @view-proof="handleViewProof"
+              @verify-payment="handleVerifyPayment"
+              @collect-cash="handleOpenCashModal"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
               @void-order="handleVoidOrder"
             />
           </div>
@@ -283,6 +393,8 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
             />
           </div>
         </section>
@@ -326,6 +438,8 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
             />
           </div>
         </section>
@@ -338,6 +452,40 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
         @close="handleCloseProofModal"
         @verify="handleVerifyPayment"
         @reject="handleRejectPayment"
+      />
+
+      <!-- Counter Cash Collection & Sukli Modal -->
+      <CashPaymentModal
+        :is-open="isCashModalOpen"
+        :order="selectedCashOrder"
+        :is-submitting="isSubmittingCash"
+        :submit-error="cashModalError"
+        @close="handleCloseCashModal"
+        @confirm="handleConfirmCashPayment"
+        @clear-error="cashModalError = ''"
+      />
+
+      <!-- Cancel Order with Reason Modal -->
+      <CancelOrderModal
+        :is-open="isCancelModalOpen"
+        :order="selectedCancelOrder"
+        :is-submitting="isSubmittingCancel"
+        :submit-error="cancelModalError"
+        @close="handleCloseCancelOrderModal"
+        @confirm="handleConfirmCancelOrder"
+        @clear-error="cancelModalError = ''"
+      />
+
+      <!-- Edit Order Items Modal -->
+      <EditOrderItemsModal
+        :is-open="isEditModalOpen"
+        :order="selectedEditOrder"
+        :menu-items="menuItems"
+        :is-submitting="isSubmittingEdit"
+        :submit-error="editModalError"
+        @close="handleCloseEditOrderModal"
+        @save="handleSaveEditedOrder"
+        @clear-error="editModalError = ''"
       />
 
       <!-- Void Expired Order Confirmation Modal -->
