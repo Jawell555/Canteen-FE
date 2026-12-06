@@ -51,11 +51,12 @@ export function useStaffQueue() {
       isLoadingMenu.value = true
     }
     try {
-      const response = await api.get('/menu/items')
+      const response = await api.get('/menu/items', { skipDedup: true })
       const items = response.data?.items || []
       menuItems.value = items.map((i) => ({
         id: i.id,
         name: i.name,
+        price: Number(i.price ?? 0),
         emoji: ITEM_EMOJIS[i.name] || '🍽️',
         stock: i.current_stock ?? i.daily_stock_limit ?? 0,
         isSoldOut: Boolean(i.is_sold_out || i.current_stock <= 0),
@@ -112,15 +113,29 @@ export function useStaffQueue() {
   /**
    * Confirm GCash or Cash at counter payment and start cooking
    */
-  async function confirmPayment(orderUuid, cashReceived = null) {
+  async function confirmPayment(
+    orderUuid,
+    cashReceived = null,
+    { suppressGlobalError = false } = {},
+  ) {
     const order = orders.value.find((o) => o.order_uuid === orderUuid)
-    if (!order) return
+    if (!order) return { ok: false, message: 'Order not found in queue.' }
 
     clearActionError()
-    const prevPaymentStatus = order.payment?.status
+    const prevPayment = order.payment ? { ...order.payment } : null
     const prevOrderStatus = order.status
-    const prevCashReceived = order.payment?.cash_received
-    const prevChangeAmount = order.payment?.change_amount
+
+    if (!order.payment) {
+      order.payment = {
+        method: 'counter_cash',
+        status: 'unverified',
+        amount: Number(order.total_amount || 0),
+        cash_received: null,
+        change_amount: null,
+        reference_number: null,
+        proof_image_url: null,
+      }
+    }
 
     order.payment.status = 'verified'
     order.status = 'preparing'
@@ -141,14 +156,33 @@ export function useStaffQueue() {
       if (cashReceived !== null && Number.isFinite(Number(cashReceived))) {
         payload.cash_received = Number(cashReceived)
       }
-      await api.post(`/staff/orders/${orderUuid}/verify-payment`, payload)
+      const res = await api.post(`/staff/orders/${orderUuid}/verify-payment`, payload)
+      const serverPayment = res?.data?.payment_record || res?.data?.paymentRecord
+      if (serverPayment && order.payment) {
+        order.payment.status = serverPayment.status || order.payment.status
+        if (serverPayment.cash_received !== undefined) {
+          order.payment.cash_received =
+            serverPayment.cash_received !== null ? Number(serverPayment.cash_received) : null
+        }
+        if (serverPayment.change_amount !== undefined) {
+          order.payment.change_amount =
+            serverPayment.change_amount !== null ? Number(serverPayment.change_amount) : null
+        }
+      }
+      return { ok: true }
     } catch (err) {
-      order.payment.status = prevPaymentStatus
+      order.payment = prevPayment
       order.status = prevOrderStatus
-      order.payment.cash_received = prevCashReceived
-      order.payment.change_amount = prevChangeAmount
-      setActionError(err, 'Failed to verify payment. Order state was restored.')
+      const fieldMsgs = err?.errors ? Object.values(err.errors).flat().filter(Boolean) : []
+      const message =
+        fieldMsgs.length > 0
+          ? fieldMsgs.join(' ')
+          : err?.message || 'Failed to verify payment. Order state was restored.'
+      if (!suppressGlobalError) {
+        actionError.value = message
+      }
       fetchOrders()
+      return { ok: false, message }
     }
   }
 
@@ -200,17 +234,62 @@ export function useStaffQueue() {
   /**
    * Cancel order with reason and release inventory hold
    */
-  async function cancelOrder(orderUuid, reason = 'Cancelled by kitchen staff') {
+  async function cancelOrder(
+    orderUuid,
+    reason = 'Cancelled by kitchen staff',
+    { suppressGlobalError = false } = {},
+  ) {
     clearActionError()
     const prevOrders = [...orders.value]
     orders.value = orders.value.filter((o) => o.order_uuid !== orderUuid)
     try {
       await api.post(`/staff/orders/${orderUuid}/cancel`, { reason })
       await fetchMenuItems()
+      return { ok: true }
     } catch (err) {
       orders.value = prevOrders
-      setActionError(err, 'Failed to cancel order. Please refresh and try again.')
+      const fieldMsgs = err?.errors ? Object.values(err.errors).flat().filter(Boolean) : []
+      const message =
+        fieldMsgs.length > 0
+          ? fieldMsgs.join(' ')
+          : err?.message || 'Failed to cancel order. Please refresh and try again.'
+      if (!suppressGlobalError) {
+        actionError.value = message
+      }
       fetchOrders()
+      return { ok: false, message }
+    }
+  }
+
+  /**
+   * Edit order items, quantities, and notes while updating stock holds and totals
+   */
+  async function updateOrderItems(orderUuid, items, reason = '') {
+    clearActionError()
+    try {
+      const payload = { items }
+      if (reason && reason.trim()) {
+        payload.reason = reason.trim()
+      }
+      const res = await api.patch(`/staff/orders/${orderUuid}/items`, payload)
+      const updatedOrder = res?.data?.order
+      if (updatedOrder) {
+        const idx = orders.value.findIndex((o) => o.order_uuid === orderUuid)
+        if (idx > -1) {
+          orders.value[idx] = updatedOrder
+        }
+      } else {
+        await fetchOrders()
+      }
+      await fetchMenuItems()
+      return { ok: true, order: updatedOrder }
+    } catch (err) {
+      const fieldMsgs = err?.errors ? Object.values(err.errors).flat().filter(Boolean) : []
+      const message =
+        fieldMsgs.length > 0
+          ? fieldMsgs.join(' ')
+          : err?.message || 'Failed to update order items. Please try again.'
+      return { ok: false, message }
     }
   }
 
@@ -268,6 +347,7 @@ export function useStaffQueue() {
     confirmPayment,
     rejectPayment,
     cancelOrder,
+    updateOrderItems,
     toggleSoldOut,
     startPolling,
     stopPolling,

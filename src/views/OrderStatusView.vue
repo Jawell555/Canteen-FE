@@ -5,6 +5,7 @@ import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import ReceiptView from '../components/orders/ReceiptView.vue'
+import FeedbackModal from '../components/orders/FeedbackModal.vue'
 import { useCart } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
 import { api } from '../services/api'
@@ -24,6 +25,7 @@ let isFetchingOrder = false
 
 // Order state (connected to GET /orders/:id)
 const order = ref(null)
+const isFeedbackModalOpen = ref(false)
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -51,6 +53,8 @@ function mapOrderData(resData) {
       : new Date().toLocaleDateString(),
     paymentMethod: d.payment_record?.method || d.payment?.method || 'gcash',
     referenceNumber: d.payment_record?.reference_number || d.payment?.reference_number || '',
+    cancellationReason: d.cancellation_reason || '',
+    hasFeedback: Boolean(d.has_feedback),
     items: (d.order_items || d.items || []).map((it) => ({
       name: it.item_name || it.menu_item?.name || 'Item',
       price: Number(it.unit_price || 0),
@@ -162,6 +166,23 @@ function resetLookup() {
   localStorage.removeItem('canteena_last_order')
   if (route.params.id) {
     router.replace('/orders')
+  }
+}
+
+function handleFeedbackSubmitted({ orderUuid }) {
+  if (order.value && String(order.value.id) === String(orderUuid)) {
+    order.value.hasFeedback = true
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('canteena_order_history') || '[]')
+    const match = saved.find((x) => String(x.order_uuid) === String(orderUuid))
+    if (match) {
+      match.has_feedback = true
+      localStorage.setItem('canteena_order_history', JSON.stringify(saved))
+    }
+  } catch {
+    // Ignore storage quota errors
   }
 }
 
@@ -292,6 +313,19 @@ onUnmounted(() => {
         >.
       </BaseAlert>
 
+      <!-- Cancelled order alert -->
+      <BaseAlert
+        v-if="order.status === 'cancelled'"
+        variant="danger"
+        title="Order Cancelled"
+        class="cancelled-alert"
+      >
+        {{
+          order.cancellationReason ||
+          'This order was cancelled by canteen staff and any reserved stock has been released.'
+        }}
+      </BaseAlert>
+
       <div class="queue-badge-container">
         <span class="queue-label">Daily Queue Number</span>
         <h1 class="queue-number tabular-nums">{{ order.queueNumber }}</h1>
@@ -304,11 +338,19 @@ onUnmounted(() => {
         <BaseBadge v-else-if="order.status === 'ready'" variant="ready" size="md">
           Ready for Counter Pickup
         </BaseBadge>
+        <BaseBadge v-else-if="order.status === 'cancelled'" variant="danger" size="md">
+          Cancelled
+        </BaseBadge>
         <BaseBadge v-else variant="completed" size="md"> Completed </BaseBadge>
       </div>
 
-      <!-- Step Timeline -->
-      <div class="status-timeline" role="progressbar" aria-label="Order status progress">
+      <!-- Step Timeline (hidden when cancelled) -->
+      <div
+        v-if="order.status !== 'cancelled'"
+        class="status-timeline"
+        role="progressbar"
+        aria-label="Order status progress"
+      >
         <div
           class="step"
           :class="{
@@ -347,6 +389,28 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <!-- Completed Order Feedback Callout -->
+      <div v-if="order.status === 'completed'" class="feedback-callout">
+        <div v-if="!order.hasFeedback" class="feedback-cta-row">
+          <div class="feedback-cta-copy">
+            <strong>How was your meal?</strong>
+            <span>Share a quick rating and comment to help our kitchen improve.</span>
+          </div>
+          <BaseButton
+            variant="primary"
+            size="md"
+            class="touch-target-mobile"
+            @click="isFeedbackModalOpen = true"
+          >
+            ★ Rate Meal
+          </BaseButton>
+        </div>
+        <div v-else class="feedback-done-row">
+          <BaseBadge variant="ready" size="md">✓ Feedback Submitted</BaseBadge>
+          <span class="feedback-done-note">Thank you for rating your order!</span>
+        </div>
+      </div>
+
       <!-- Printable & Downloadable Digital Thermal Receipt -->
       <ReceiptView :order="order" />
 
@@ -359,6 +423,14 @@ onUnmounted(() => {
         </BaseButton>
       </div>
     </div>
+
+    <FeedbackModal
+      :is-open="isFeedbackModalOpen"
+      :order-uuid="order ? String(order.id) : ''"
+      :queue-number="order?.queueNumber || ''"
+      @close="isFeedbackModalOpen = false"
+      @submitted="handleFeedbackSubmitted"
+    />
   </div>
 </template>
 
@@ -456,6 +528,55 @@ onUnmounted(() => {
   justify-content: center;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.cancelled-alert {
+  margin-bottom: var(--space-4);
+  text-align: left;
+}
+
+.feedback-callout {
+  margin: var(--space-4) 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+}
+
+.feedback-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  text-align: left;
+}
+
+.feedback-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.feedback-cta-copy strong {
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.feedback-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.feedback-done-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
 .lookup-card {
