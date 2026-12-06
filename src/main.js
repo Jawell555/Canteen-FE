@@ -2,6 +2,9 @@ import './assets/tokens.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import { initPreferences } from './composables/usePreferences'
+
+initPreferences()
 
 const PRELOAD_RELOAD_KEY = 'canteena_preload_reloaded'
 

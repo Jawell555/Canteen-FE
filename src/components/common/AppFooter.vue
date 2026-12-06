@@ -1,4 +1,8 @@
-<script setup></script>
+<script setup>
+import { usePreferences } from '../../composables/usePreferences'
+
+const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
+</script>
 
 <template>
   <footer class="app-footer">
@@ -32,30 +36,41 @@
           </ul>
         </nav>
 
-        <!-- C. Information (existing routes only) -->
+        <!-- C. Information -->
         <nav class="footer-nav-col" aria-label="Footer Information">
           <h2 class="footer-heading">Information</h2>
           <ul class="footer-links">
             <li>
-              <router-link to="/settings" class="footer-link">About Canteena</router-link>
+              <button type="button" class="footer-link footer-link-btn" @click="openAboutModal">
+                About Canteena
+              </button>
             </li>
             <li>
-              <router-link to="/settings" class="footer-link">Help &amp; Support</router-link>
+              <button type="button" class="footer-link footer-link-btn" @click="openHelpModal">
+                Help &amp; Support
+              </button>
+            </li>
+            <li>
+              <button type="button" class="footer-link footer-link-btn" @click="openFaqModal">
+                FAQs
+              </button>
             </li>
           </ul>
         </nav>
 
-        <!-- D. Canteen Hours & Location (editable placeholders until confirmed) -->
+        <!-- D. Canteen Hours & Location -->
         <div class="footer-info-col">
           <h2 class="footer-heading">Canteen Hours &amp; Location</h2>
           <div class="footer-details">
             <div class="footer-detail-item">
               <span class="footer-detail-label">Operating Hours</span>
-              <span class="footer-detail-value">[Operating Hours — To be updated]</span>
+              <span class="footer-detail-value">Mon–Fri • School Break &amp; Lunch Hours</span>
             </div>
             <div class="footer-detail-item">
               <span class="footer-detail-label">Location</span>
-              <span class="footer-detail-value">[Campus Canteen Location — To be updated]</span>
+              <span class="footer-detail-value"
+                >School Campus Canteen (Online &amp; Counter Pickup)</span
+              >
             </div>
           </div>
         </div>
@@ -181,6 +196,14 @@
   color: var(--color-text-inverse);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.footer-link-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
 }
 
 .footer-info-col {

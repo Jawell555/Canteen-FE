@@ -1,12 +1,28 @@
 <script setup>
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { usePreferences } from '../composables/usePreferences'
+import { useNotifications } from '../composables/useNotifications'
 import { api } from '../services/api'
 
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 const { user, isAuthenticated, updateUser } = useAuth()
+const route = useRoute()
+const {
+  orderNotifications,
+  promotionsNotifications,
+  darkMode,
+  isSavingPreferences,
+  savePreferences,
+  openAboutModal,
+  openHelpModal,
+  openFaqModal,
+} = usePreferences()
+const { fetchNotifications } = useNotifications()
+const preferenceError = ref('')
 
 const roleLabel = computed(() => {
   if (user.value?.role === 'admin') return 'Administrator'
@@ -16,6 +32,7 @@ const roleLabel = computed(() => {
 })
 
 const username = ref(user.value?.name || '')
+const phoneNumber = ref(user.value?.phone_number || '')
 const previewPhotoUrl = ref(null)
 const photoInput = ref(null)
 const isEditingProfile = ref(false)
@@ -43,42 +60,36 @@ watch(
   (currentUser) => {
     if (!isEditingProfile.value) {
       username.value = currentUser?.name || ''
+      phoneNumber.value = currentUser?.phone_number || ''
     }
   },
   { immediate: true },
 )
 
-const savedPrefs = (() => {
-  try {
-    return JSON.parse(localStorage.getItem('canteena_preferences') || '{}')
-  } catch {
-    return {}
+onMounted(() => {
+  if (route.query.section === 'about') {
+    openAboutModal()
+  } else if (route.query.section === 'help') {
+    openHelpModal()
+  } else if (route.query.section === 'faqs') {
+    openFaqModal()
   }
-})()
+})
 
-const orderNotifications = ref(savedPrefs.orderNotifications ?? true)
-const promotionsNotifications = ref(savedPrefs.promotionsNotifications ?? false)
-const darkMode = ref(savedPrefs.darkMode ?? false)
-
-watch(
-  [orderNotifications, promotionsNotifications, darkMode],
-  ([orderN, promoN, dark]) => {
-    try {
-      localStorage.setItem(
-        'canteena_preferences',
-        JSON.stringify({
-          orderNotifications: orderN,
-          promotionsNotifications: promoN,
-          darkMode: dark,
-        }),
-      )
-    } catch {
-      // Ignore storage quota errors
+async function handlePreferenceChange(key, value) {
+  preferenceError.value = ''
+  try {
+    await savePreferences(
+      { [key]: Boolean(value) },
+      { isAuthenticated: isAuthenticated.value, onUserUpdated: updateUser },
+    )
+    if (key !== 'darkMode') {
+      fetchNotifications()
     }
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  },
-  { immediate: true },
-)
+  } catch (err) {
+    preferenceError.value = err?.message || 'Could not save preferences.'
+  }
+}
 
 const showPasswordModal = ref(false)
 const showCurrentPassword = ref(false)
@@ -206,7 +217,10 @@ async function saveProfile() {
   isSavingProfile.value = true
 
   try {
-    const response = await api.patch('/profile', { name: trimmedName })
+    const response = await api.patch('/profile', {
+      name: trimmedName,
+      phone_number: phoneNumber.value.trim() || null,
+    })
     if (response?.data?.user) {
       updateUser(response.data.user)
     }
@@ -216,7 +230,10 @@ async function saveProfile() {
   } catch (err) {
     profileMessageType.value = 'error'
     profileMessage.value =
-      err?.errors?.name?.[0] || err?.message || 'Failed to update profile. Please try again.'
+      err?.errors?.name?.[0] ||
+      err?.errors?.phone_number?.[0] ||
+      err?.message ||
+      'Failed to update profile. Please try again.'
   } finally {
     isSavingProfile.value = false
   }
@@ -224,6 +241,7 @@ async function saveProfile() {
 
 function cancelProfileEdit() {
   username.value = user.value?.name || ''
+  phoneNumber.value = user.value?.phone_number || ''
   isEditingProfile.value = false
   profileMessage.value = ''
 }
@@ -406,6 +424,18 @@ async function changePassword() {
               </div>
             </div>
 
+            <div class="form-group username-group" style="margin-top: 12px">
+              <label for="phoneNumber">Contact / Phone Number</label>
+              <input
+                id="phoneNumber"
+                v-model="phoneNumber"
+                type="tel"
+                autocomplete="tel"
+                placeholder="e.g. 09171234567"
+                :disabled="!isEditingProfile"
+              />
+            </div>
+
             <p
               v-if="profileMessage"
               :class="{
@@ -441,23 +471,28 @@ async function changePassword() {
       </section>
 
       <!-- NOTIFICATIONS -->
-      <section class="settings-card">
+      <section id="notifications" class="settings-card">
         <div class="section-heading">
           <div class="section-icon">🔔</div>
           <div>
             <h2>Notifications</h2>
-            <p>Choose which updates you want to receive.</p>
+            <p>Choose which updates appear in your notification panel.</p>
           </div>
         </div>
 
         <div class="setting-row">
           <div>
             <h3>Order Updates</h3>
-            <p>Receive updates about your orders.</p>
+            <p>Receive updates about your order status and payment verification.</p>
           </div>
 
           <label class="switch">
-            <input type="checkbox" v-model="orderNotifications" />
+            <input
+              type="checkbox"
+              :checked="orderNotifications"
+              :disabled="isSavingPreferences"
+              @change="handlePreferenceChange('orderNotifications', $event.target.checked)"
+            />
             <span class="slider"></span>
           </label>
         </div>
@@ -469,10 +504,19 @@ async function changePassword() {
           </div>
 
           <label class="switch">
-            <input type="checkbox" v-model="promotionsNotifications" />
+            <input
+              type="checkbox"
+              :checked="promotionsNotifications"
+              :disabled="isSavingPreferences"
+              @change="handlePreferenceChange('promotionsNotifications', $event.target.checked)"
+            />
             <span class="slider"></span>
           </label>
         </div>
+
+        <p v-if="preferenceError" class="error-message" style="margin-top: 10px">
+          {{ preferenceError }}
+        </p>
       </section>
 
       <!-- APP PREFERENCES -->
@@ -481,7 +525,7 @@ async function changePassword() {
           <div class="section-icon">⚙️</div>
           <div>
             <h2>App Preferences</h2>
-            <p>Customize your application experience.</p>
+            <p>Customize your application experience across all pages.</p>
           </div>
         </div>
 
@@ -492,7 +536,12 @@ async function changePassword() {
           </div>
 
           <label class="switch">
-            <input type="checkbox" v-model="darkMode" />
+            <input
+              type="checkbox"
+              :checked="darkMode"
+              :disabled="isSavingPreferences"
+              @change="handlePreferenceChange('darkMode', $event.target.checked)"
+            />
             <span class="slider"></span>
           </label>
         </div>
@@ -504,25 +553,33 @@ async function changePassword() {
           <div class="section-icon">❓</div>
           <div>
             <h2>Help and Information</h2>
-            <p>Find information about the application.</p>
+            <p>Find information about the application or contact the canteen admin.</p>
           </div>
         </div>
 
-        <div class="setting-row">
-          <div>
+        <button type="button" class="setting-row setting-row-btn" @click="openHelpModal">
+          <div class="setting-row-text">
             <h3>Help and Support</h3>
-            <p>Need assistance? Contact the canteen administrator.</p>
+            <p>Need assistance? Send a support request to the canteen administrator.</p>
           </div>
-          <span class="setting-arrow">›</span>
-        </div>
+          <span class="setting-arrow" aria-hidden="true">›</span>
+        </button>
 
-        <div class="setting-row">
-          <div>
-            <h3>About Canteena</h3>
-            <p>Learn more about the Canteena ordering system.</p>
+        <button type="button" class="setting-row setting-row-btn" @click="openFaqModal">
+          <div class="setting-row-text">
+            <h3>FAQs</h3>
+            <p>Browse answers to common questions about ordering, payments, and pickup.</p>
           </div>
-          <span class="setting-arrow">›</span>
-        </div>
+          <span class="setting-arrow" aria-hidden="true">›</span>
+        </button>
+
+        <button type="button" class="setting-row setting-row-btn" @click="openAboutModal">
+          <div class="setting-row-text">
+            <h3>About Canteena</h3>
+            <p>Learn more about the Canteena School Canteen Ordering System.</p>
+          </div>
+          <span class="setting-arrow" aria-hidden="true">›</span>
+        </button>
       </section>
     </div>
 
@@ -966,6 +1023,28 @@ async function changePassword() {
   font-size: 24px;
   line-height: 1;
   color: var(--color-text-muted);
+}
+
+.setting-row-btn {
+  width: 100%;
+  background: transparent;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.setting-row-btn:hover h3,
+.setting-row-btn:hover .setting-arrow {
+  color: var(--color-primary-base);
+}
+
+.setting-row-text p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .info-message {

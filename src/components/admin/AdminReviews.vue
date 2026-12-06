@@ -5,8 +5,14 @@ import BaseButton from '../common/BaseButton.vue'
 import BaseAlert from '../common/BaseAlert.vue'
 
 const isLoading = ref(true)
+const isRefreshing = ref(false)
+const hasLoadedOnce = ref(false)
 const errorMessage = ref('')
 const reviews = ref([])
+const ratingFilter = ref('')
+const searchQuery = ref('')
+const reviewsCache = new Map()
+let searchTimer = null
 const summary = ref({
   average_rating: 0,
   total_reviews: 0,
@@ -33,47 +39,81 @@ function formatFallbackDate(isoString) {
 }
 
 async function fetchReviews(page = 1) {
+  const params = new URLSearchParams({
+    per_page: '20',
+    page: String(page),
+  })
+  if (ratingFilter.value) params.set('rating', ratingFilter.value)
+  if (searchQuery.value.trim()) params.set('search', searchQuery.value.trim())
+  const cacheKey = params.toString()
+
+  const cached = reviewsCache.get(cacheKey)
+  if (cached) {
+    summary.value = cached.summary
+    reviews.value = cached.reviews
+    pagination.value = cached.pagination
+    hasLoadedOnce.value = true
+    isLoading.value = false
+  }
+
   if (activeController) {
     activeController.abort()
   }
   const controller = new AbortController()
   activeController = controller
 
-  isLoading.value = true
+  if (!hasLoadedOnce.value) {
+    isLoading.value = true
+  } else {
+    isRefreshing.value = true
+  }
   errorMessage.value = ''
 
   try {
-    const res = await api.get(`/admin/feedback?per_page=20&page=${page}`, {
+    const res = await api.get(`/admin/feedback?${cacheKey}`, {
       skipDedup: true,
       signal: controller.signal,
     })
     if (controller.signal.aborted) return
 
     const d = res?.data || {}
-    summary.value = {
+    const nextSummary = {
       average_rating: Number(d.average_rating ?? 0),
       total_reviews: Number(d.total_reviews ?? d.total_feedback ?? 0),
       rating_breakdown: d.rating_breakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
     }
-    reviews.value = Array.isArray(d.comments)
+    const nextReviews = Array.isArray(d.comments)
       ? d.comments
       : Array.isArray(d.feedbacks)
         ? d.feedbacks
         : []
-    pagination.value = {
+    const nextPagination = {
       current_page: Number(d.pagination?.current_page ?? page),
       per_page: Number(d.pagination?.per_page ?? 20),
-      total: Number(d.pagination?.total ?? reviews.value.length),
+      total: Number(d.pagination?.total ?? nextReviews.length),
       last_page: Number(d.pagination?.last_page ?? 1),
     }
+
+    summary.value = nextSummary
+    reviews.value = nextReviews
+    pagination.value = nextPagination
+    hasLoadedOnce.value = true
+    reviewsCache.set(cacheKey, {
+      summary: nextSummary,
+      reviews: nextReviews,
+      pagination: nextPagination,
+    })
   } catch (err) {
     if (controller.signal.aborted) return
-    reviews.value = []
+    if (!hasLoadedOnce.value) {
+      reviews.value = []
+    }
     errorMessage.value = err?.message || 'Unable to load customer reviews right now.'
   } finally {
     if (activeController === controller) {
       activeController = null
       isLoading.value = false
+      isRefreshing.value = false
     }
   }
 }
@@ -82,7 +122,26 @@ onMounted(() => {
   fetchReviews(1)
 })
 
+function scheduleReviewSearch() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    fetchReviews(1)
+  }, 300)
+}
+
+function resetReviewFilters() {
+  ratingFilter.value = ''
+  searchQuery.value = ''
+  fetchReviews(1)
+}
+
+function selectStarPill(star) {
+  ratingFilter.value = ratingFilter.value === star ? '' : star
+  fetchReviews(1)
+}
+
 onUnmounted(() => {
+  if (searchTimer) clearTimeout(searchTimer)
   if (activeController) {
     activeController.abort()
     activeController = null
@@ -97,10 +156,72 @@ onUnmounted(() => {
         <h2 class="section-title">Customer Reviews</h2>
         <p class="section-sub">Ratings and feedback submitted by customers for completed orders</p>
       </div>
+
+      <form class="reviews-filters" @submit.prevent="fetchReviews(1)">
+        <input
+          v-model="searchQuery"
+          type="search"
+          class="reviews-filter-input"
+          placeholder="Search customer, comment, or queue #..."
+          aria-label="Search customer reviews"
+          @input="scheduleReviewSearch"
+        />
+        <select
+          v-model="ratingFilter"
+          class="reviews-filter-select"
+          aria-label="Filter by star rating"
+          @change="fetchReviews(1)"
+        >
+          <option value="">All Ratings</option>
+          <option value="5">★★★★★ 5 Stars</option>
+          <option value="4">★★★★☆ 4 Stars</option>
+          <option value="3">★★★☆☆ 3 Stars</option>
+          <option value="2">★★☆☆☆ 2 Stars</option>
+          <option value="1">★☆☆☆☆ 1 Star</option>
+        </select>
+        <BaseButton type="button" variant="ghost" size="sm" @click="resetReviewFilters">
+          Reset
+        </BaseButton>
+      </form>
     </header>
 
+    <!-- Clickable Star Rate Breakdown Filter Pills -->
+    <div class="rating-filter-pills" role="tablist" aria-label="Filter reviews by star rate">
+      <button
+        type="button"
+        role="tab"
+        class="rating-pill"
+        :class="{ active: ratingFilter === '' }"
+        :aria-selected="ratingFilter === ''"
+        @click="selectStarPill('')"
+      >
+        All <span class="rating-pill-count tabular-nums">{{ summary.total_reviews }}</span>
+      </button>
+      <button
+        v-for="star in [5, 4, 3, 2, 1]"
+        :key="star"
+        type="button"
+        role="tab"
+        class="rating-pill"
+        :class="{ active: ratingFilter === String(star) }"
+        :aria-selected="ratingFilter === String(star)"
+        @click="selectStarPill(String(star))"
+      >
+        <span class="pill-stars" aria-hidden="true">{{ '★'.repeat(star) }}</span>
+        <span>{{ star }} Star{{ star === 1 ? '' : 's' }}</span>
+        <span class="rating-pill-count tabular-nums">{{
+          summary.rating_breakdown?.[String(star)] || 0
+        }}</span>
+      </button>
+    </div>
+
     <!-- Summary Metrics -->
-    <div v-if="isLoading" class="metrics-grid" aria-busy="true" aria-label="Loading review summary">
+    <div
+      v-if="isLoading && !hasLoadedOnce"
+      class="metrics-grid"
+      aria-busy="true"
+      aria-label="Loading review summary"
+    >
       <div v-for="n in 3" :key="'rev-metric-' + n" class="metric-card">
         <div class="skel-line skel-label shimmer"></div>
         <div class="skel-line skel-val shimmer"></div>
@@ -142,7 +263,7 @@ onUnmounted(() => {
 
     <!-- Loading Skeleton List -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && !hasLoadedOnce"
       class="reviews-list"
       aria-busy="true"
       aria-label="Loading customer reviews"
@@ -167,7 +288,11 @@ onUnmounted(() => {
     </div>
 
     <!-- Reviews List -->
-    <div v-else-if="reviews.length > 0" class="reviews-list">
+    <div
+      v-else-if="reviews.length > 0"
+      class="reviews-list"
+      :class="{ 'is-refreshing': isRefreshing }"
+    >
       <article v-for="review in reviews" :key="review.id" class="review-card">
         <div class="review-top">
           <div class="reviewer-meta">
@@ -238,6 +363,76 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-4);
+}
+
+.reviews-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reviews-filter-input,
+.reviews-filter-select {
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.reviews-filter-input {
+  min-width: 220px;
+}
+
+.rating-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rating-pill:hover {
+  border-color: var(--color-primary-base);
+}
+
+.rating-pill.active {
+  background-color: var(--color-primary-base);
+  border-color: var(--color-primary-base);
+  color: #ffffff;
+}
+
+.rating-pill .pill-stars {
+  color: #f59e0b;
+  letter-spacing: 0.5px;
+}
+
+.rating-pill.active .pill-stars {
+  color: #fde68a;
+}
+
+.rating-pill-count {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.is-refreshing {
+  opacity: 0.65;
+  transition: opacity 140ms ease;
 }
 
 .section-title {

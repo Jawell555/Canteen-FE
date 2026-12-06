@@ -54,6 +54,29 @@ const editModalError = ref('')
 const pendingVoidOrder = ref(null)
 const isVoidingOrder = ref(false)
 
+const statusFilter = ref('all')
+const searchQuery = ref('')
+
+function matchesOrderSearch(order) {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return true
+  const queueNo = String(order.queue_number || '').toLowerCase()
+  const customer = String(order.customer_name || '').toLowerCase()
+  const uuid = String(order.order_uuid || '').toLowerCase()
+  return queueNo.includes(q) || customer.includes(q) || uuid.includes(q)
+}
+
+const filteredPendingOrders = computed(() => pendingOrders.value.filter(matchesOrderSearch))
+const filteredPreparingOrders = computed(() => preparingOrders.value.filter(matchesOrderSearch))
+const filteredReadyOrders = computed(() => readyOrders.value.filter(matchesOrderSearch))
+
+const totalFilteredCount = computed(
+  () =>
+    filteredPendingOrders.value.length +
+    filteredPreparingOrders.value.length +
+    filteredReadyOrders.value.length,
+)
+
 function handleViewProof(order) {
   selectedProofOrder.value = order
   isProofModalOpen.value = true
@@ -300,8 +323,79 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
         </div>
       </header>
 
+      <!-- Queue Status Filter Tabs & Order Search Bar -->
+      <div class="queue-filter-bar" role="region" aria-label="Filter and search active orders">
+        <div class="status-filter-pills" role="tablist" aria-label="Order queue status filter">
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'all' }"
+            :aria-selected="statusFilter === 'all'"
+            @click="statusFilter = 'all'"
+          >
+            All
+            <span class="pill-count tabular-nums">{{
+              counts.pending + counts.preparing + counts.ready
+            }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'pending' }"
+            :aria-selected="statusFilter === 'pending'"
+            @click="statusFilter = 'pending'"
+          >
+            Pending <span class="pill-count tabular-nums">{{ counts.pending }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'preparing' }"
+            :aria-selected="statusFilter === 'preparing'"
+            @click="statusFilter = 'preparing'"
+          >
+            Preparing <span class="pill-count tabular-nums">{{ counts.preparing }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'ready' }"
+            :aria-selected="statusFilter === 'ready'"
+            @click="statusFilter = 'ready'"
+          >
+            Ready <span class="pill-count tabular-nums">{{ counts.ready }}</span>
+          </button>
+        </div>
+
+        <div class="queue-search-wrap">
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="queue-search-input"
+            placeholder="Search queue # (e.g. A-001) or customer name..."
+            aria-label="Search queue number or customer name"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="clear-search-btn"
+            aria-label="Clear search"
+            @click="searchQuery = ''"
+          >
+            Clear
+          </button>
+          <span v-if="searchQuery" class="search-match-count tabular-nums">
+            {{ totalFilteredCount }} match{{ totalFilteredCount === 1 ? '' : 'es' }}
+          </span>
+        </div>
+      </div>
+
       <!-- 3-Column Kanban Board (Operate Mode: 1024px+ Tablet Landscape) -->
-      <main class="kanban-grid">
+      <main class="kanban-grid" :data-status-filter="statusFilter">
         <!-- Column 1: Pending Payment & Hold Verification -->
         <section class="kanban-col" :aria-busy="isLoading">
           <header class="col-header pending-header">
@@ -334,12 +428,14 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="pendingOrders.length === 0" class="empty-column-state">
-              <span>✨ No pending orders</span>
+            <div v-else-if="filteredPendingOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching pending orders' : '✨ No pending orders'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in pendingOrders"
+              v-for="order in filteredPendingOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
@@ -384,12 +480,14 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="preparingOrders.length === 0" class="empty-column-state">
-              <span>🍳 Kitchen queue clear</span>
+            <div v-else-if="filteredPreparingOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching preparing orders' : '🍳 Kitchen queue clear'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in preparingOrders"
+              v-for="order in filteredPreparingOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
@@ -429,12 +527,14 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="readyOrders.length === 0" class="empty-column-state">
-              <span>🍽️ No items waiting at counter</span>
+            <div v-else-if="filteredReadyOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching ready orders' : '🍽️ No items waiting at counter'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in readyOrders"
+              v-for="order in filteredReadyOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
@@ -650,10 +750,104 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   opacity: 0.75;
 }
 
+.queue-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  background-color: var(--color-bg-surface);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.status-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background-color: var(--color-primary-base);
+  border-color: var(--color-primary-base);
+  color: #ffffff;
+}
+
+.pill-count {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.queue-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.queue-search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+}
+
+.clear-search-btn {
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-match-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
 .kanban-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-6);
+}
+
+.kanban-grid[data-status-filter='pending'],
+.kanban-grid[data-status-filter='preparing'],
+.kanban-grid[data-status-filter='ready'] {
+  grid-template-columns: 1fr;
+}
+
+.kanban-grid[data-status-filter='pending'] > .kanban-col:not(:nth-child(1)),
+.kanban-grid[data-status-filter='preparing'] > .kanban-col:not(:nth-child(2)),
+.kanban-grid[data-status-filter='ready'] > .kanban-col:not(:nth-child(3)) {
+  display: none;
 }
 
 .kanban-col {
