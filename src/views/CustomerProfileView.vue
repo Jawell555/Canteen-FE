@@ -31,10 +31,19 @@ const selectedOrderForReceipt = ref(null)
 const toastMessage = ref('')
 const toastVariant = ref('success')
 const isLoadingProfile = ref(false)
+const isRefreshingOrders = ref(false)
+const hasLoadedOrdersOnce = ref(false)
+let activeOrdersController = null
 let toastTimer = null
 let redirectTimer = null
 
 const pastOrders = ref([])
+const orderPagination = ref({
+  current_page: 1,
+  last_page: 1,
+  total: 0,
+  per_page: 10,
+})
 const favoriteItems = ref([])
 const liveMenuItems = ref([])
 
@@ -132,6 +141,96 @@ function getOrderStockSummary(order) {
   }
 }
 
+function mapOrderHistoryRow(bo) {
+  return {
+    order_uuid: bo.order_uuid || bo.uuid,
+    queue_number: bo.queue_number,
+    date: bo.date,
+    created_at: bo.created_at,
+    customer_name: bo.customer_name,
+    status: bo.status || 'pending',
+    total: Number(bo.total || bo.total_amount || 0),
+    payment_method: bo.payment_method,
+    payment: bo.payment,
+    has_feedback: Boolean(bo.has_feedback),
+    items: (bo.items || []).map((it) => ({
+      id: it.menu_item_id || it.id,
+      menu_item_id: it.menu_item_id || it.id,
+      name: it.name,
+      price: Number(it.price || it.unit_price || 0),
+      quantity: Number(it.quantity || 1),
+      custom_notes: it.custom_notes || '',
+      current_stock: Number(it.current_stock ?? 0),
+      is_sold_out: Boolean(it.is_sold_out),
+      is_available: Boolean(it.is_available),
+    })),
+  }
+}
+
+const historyStatusFilter = ref('')
+const historySearchQuery = ref('')
+let historySearchTimer = null
+
+function scheduleHistorySearch() {
+  if (historySearchTimer) clearTimeout(historySearchTimer)
+  historySearchTimer = setTimeout(() => {
+    fetchOrdersPage(1)
+  }, 300)
+}
+
+function resetHistoryFilters() {
+  historyStatusFilter.value = ''
+  historySearchQuery.value = ''
+  fetchOrdersPage(1)
+}
+
+async function fetchOrdersPage(page = 1) {
+  if (!token.value || !isCustomer.value) return
+  if (activeOrdersController) {
+    activeOrdersController.abort()
+  }
+  const controller = new AbortController()
+  activeOrdersController = controller
+
+  if (!hasLoadedOrdersOnce.value) {
+    isLoadingProfile.value = true
+  } else {
+    isRefreshingOrders.value = true
+  }
+
+  try {
+    const params = new URLSearchParams({ page: String(page) })
+    if (historyStatusFilter.value) params.set('status', historyStatusFilter.value)
+    if (historySearchQuery.value.trim()) params.set('search', historySearchQuery.value.trim())
+
+    const ordersRes = await api
+      .get(`/customer/orders?${params.toString()}`, {
+        skipDedup: true,
+        signal: controller.signal,
+      })
+      .catch(() => null)
+    if (controller.signal.aborted) return
+    if (ordersRes?.data?.orders) {
+      hasLoadedOrdersOnce.value = true
+      pastOrders.value = ordersRes.data.orders.map(mapOrderHistoryRow)
+      if (ordersRes.data.pagination) {
+        orderPagination.value = {
+          current_page: Number(ordersRes.data.pagination.current_page ?? page),
+          last_page: Number(ordersRes.data.pagination.last_page ?? 1),
+          total: Number(ordersRes.data.pagination.total ?? pastOrders.value.length),
+          per_page: Number(ordersRes.data.pagination.per_page ?? 10),
+        }
+      }
+    }
+  } finally {
+    if (activeOrdersController === controller) {
+      activeOrdersController = null
+      isLoadingProfile.value = false
+      isRefreshingOrders.value = false
+    }
+  }
+}
+
 async function fetchCustomerData() {
   if (!token.value || !isCustomer.value) {
     pastOrders.value = []
@@ -139,12 +238,12 @@ async function fetchCustomerData() {
     return
   }
 
-  isLoadingProfile.value = true
+  isLoadingProfile.value = !hasLoadedOrdersOnce.value
   try {
     const [ordersRes, favRes, menuRes] = await Promise.all([
-      api.get('/customer/orders').catch(() => null),
-      api.get('/customer/favorites').catch(() => null),
-      api.get('/menu/items').catch(() => null),
+      api.get(`/customer/orders?page=${orderPagination.value.current_page}`).catch(() => null),
+      api.get('/customer/favorites', { cacheTtlMs: 15000 }).catch(() => null),
+      api.get('/menu/items', { cacheTtlMs: 15000 }).catch(() => null),
     ])
 
     if (menuRes?.data?.items) {
@@ -152,29 +251,16 @@ async function fetchCustomerData() {
     }
 
     if (ordersRes?.data?.orders) {
-      pastOrders.value = ordersRes.data.orders.map((bo) => ({
-        order_uuid: bo.order_uuid || bo.uuid,
-        queue_number: bo.queue_number,
-        date: bo.date,
-        created_at: bo.created_at,
-        customer_name: bo.customer_name,
-        status: bo.status || 'pending',
-        total: Number(bo.total || bo.total_amount || 0),
-        payment_method: bo.payment_method,
-        payment: bo.payment,
-        has_feedback: Boolean(bo.has_feedback),
-        items: (bo.items || []).map((it) => ({
-          id: it.menu_item_id || it.id,
-          menu_item_id: it.menu_item_id || it.id,
-          name: it.name,
-          price: Number(it.price || it.unit_price || 0),
-          quantity: Number(it.quantity || 1),
-          custom_notes: it.custom_notes || '',
-          current_stock: Number(it.current_stock ?? 0),
-          is_sold_out: Boolean(it.is_sold_out),
-          is_available: Boolean(it.is_available),
-        })),
-      }))
+      hasLoadedOrdersOnce.value = true
+      pastOrders.value = ordersRes.data.orders.map(mapOrderHistoryRow)
+      if (ordersRes.data.pagination) {
+        orderPagination.value = {
+          current_page: Number(ordersRes.data.pagination.current_page ?? 1),
+          last_page: Number(ordersRes.data.pagination.last_page ?? 1),
+          total: Number(ordersRes.data.pagination.total ?? pastOrders.value.length),
+          per_page: Number(ordersRes.data.pagination.per_page ?? 10),
+        }
+      }
     }
 
     if (favRes?.data?.favorites || favRes?.data?.items) {
@@ -539,6 +625,39 @@ function handleFeedbackSubmitted({ orderUuid }) {
 
       <!-- Section A: Order History -->
       <section v-if="activeTab === 'history'" class="tab-content">
+        <form class="history-filter-bar" @submit.prevent="fetchOrdersPage(1)">
+          <input
+            v-model="historySearchQuery"
+            type="search"
+            class="history-filter-input"
+            placeholder="Search queue #, order ID, or dish name..."
+            aria-label="Search order history"
+            @input="scheduleHistorySearch"
+          />
+          <select
+            v-model="historyStatusFilter"
+            class="history-filter-select"
+            aria-label="Filter order history by status"
+            @change="fetchOrdersPage(1)"
+          >
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="preparing">Preparing</option>
+            <option value="ready">Ready</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <BaseButton
+            v-if="historyStatusFilter || historySearchQuery"
+            type="button"
+            variant="ghost"
+            size="sm"
+            @click="resetHistoryFilters"
+          >
+            Reset
+          </BaseButton>
+        </form>
+
         <div
           v-if="isLoadingProfile"
           class="orders-list"
@@ -578,7 +697,7 @@ function handleFeedbackSubmitted({ orderUuid }) {
           </BaseButton>
         </div>
 
-        <div v-else class="orders-list">
+        <div v-else class="orders-list" :class="{ 'is-refreshing': isRefreshingOrders }">
           <article v-for="order in pastOrders" :key="order.order_uuid" class="order-history-card">
             <header class="order-card-header">
               <div>
@@ -641,6 +760,34 @@ function handleFeedbackSubmitted({ orderUuid }) {
               </div>
             </footer>
           </article>
+
+          <nav
+            v-if="orderPagination.last_page > 1"
+            class="orders-pagination"
+            aria-label="Order history pagination"
+          >
+            <BaseButton
+              variant="outline"
+              size="sm"
+              :disabled="orderPagination.current_page <= 1 || isLoadingProfile"
+              @click="fetchOrdersPage(orderPagination.current_page - 1)"
+            >
+              ← Prev
+            </BaseButton>
+            <span class="pagination-info tabular-nums">
+              Page {{ orderPagination.current_page }} of {{ orderPagination.last_page }}
+            </span>
+            <BaseButton
+              variant="outline"
+              size="sm"
+              :disabled="
+                orderPagination.current_page >= orderPagination.last_page || isLoadingProfile
+              "
+              @click="fetchOrdersPage(orderPagination.current_page + 1)"
+            >
+              Next →
+            </BaseButton>
+          </nav>
         </div>
       </section>
 
@@ -1361,5 +1508,49 @@ function handleFeedbackSubmitted({ orderUuid }) {
   height: 38px;
   border-radius: var(--radius-md);
   margin-top: 8px;
+}
+
+.orders-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.pagination-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.history-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.history-filter-input,
+.history-filter-select {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.history-filter-input {
+  flex: 1;
+  min-width: 210px;
+}
+
+.is-refreshing {
+  opacity: 0.65;
+  transition: opacity 140ms ease;
 }
 </style>

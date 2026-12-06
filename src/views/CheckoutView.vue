@@ -350,7 +350,8 @@ async function handlePlaceOrder() {
                     placeholder="e.g., 1002938475618"
                   />
                   <span class="field-hint"
-                    >Enter the reference number from your GCash receipt for faster verification.</span
+                    >Enter the reference number from your GCash receipt for faster
+                    verification.</span
                   >
                 </div>
 
@@ -803,7 +804,7 @@ async function handlePlaceOrder() {
   display: flex;
   justify-content: center;
   padding: var(--space-3);
-  background-color: #ffffff;
+  background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
 }
@@ -825,7 +826,7 @@ async function handlePlaceOrder() {
   display: flex;
   justify-content: center;
   padding: var(--space-2);
-  background: #ffffff;
+  background: var(--color-bg-surface);
   border-radius: var(--radius-md);
 }
 

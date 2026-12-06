@@ -17,6 +17,7 @@ const emit = defineEmits(['sold-out-toggled'])
 const DEFAULT_CATEGORIES = ['Meals', 'Snacks', 'Drinks', 'Others']
 
 const items = ref([])
+const backendCategories = ref([])
 const isLoading = ref(true)
 
 // Top view navbar: 'all' | 'today'
@@ -105,9 +106,19 @@ async function fetchAdminMenu() {
   isLoading.value = true
   try {
     const endpoint = props.readOnly ? '/menu/items' : '/admin/menu'
-    const res = await api.get(endpoint, { skipDedup: true })
+    const catEndpoint = props.readOnly ? '/menu/categories' : '/admin/categories'
+    const [res, catRes] = await Promise.all([
+      api.get(endpoint, { skipDedup: true }),
+      api.get(catEndpoint, { skipDedup: true }).catch(() => null),
+    ])
     if (Array.isArray(res.data?.items)) {
       items.value = res.data.items.map(normalizeItem)
+    }
+    if (Array.isArray(catRes?.data?.categories)) {
+      backendCategories.value = catRes.data.categories
+        .filter((cat) => props.readOnly || cat.is_active !== false)
+        .map((cat) => cat.name)
+        .filter(Boolean)
     }
   } catch {
     // Keep existing items if offline
@@ -140,9 +151,21 @@ const scopedItems = computed(() => {
 
 const todayMenuCount = computed(() => items.value.filter(isAvailableForToday).length)
 
+const availableCategories = computed(() => {
+  const ordered =
+    backendCategories.value.length > 0 ? [...backendCategories.value] : [...DEFAULT_CATEGORIES]
+  for (const item of items.value) {
+    const cat = item.category || 'Others'
+    if (!ordered.includes(cat)) {
+      ordered.push(cat)
+    }
+  }
+  return ordered
+})
+
 const categoryTabs = computed(() => {
   const counts = new Map()
-  for (const cat of DEFAULT_CATEGORIES) {
+  for (const cat of availableCategories.value) {
     counts.set(cat, 0)
   }
   for (const item of scopedItems.value) {
@@ -152,7 +175,7 @@ const categoryTabs = computed(() => {
   return [
     { name: 'All', count: scopedItems.value.length },
     ...Array.from(counts.entries())
-      .filter(([name, count]) => count > 0 || DEFAULT_CATEGORIES.includes(name))
+      .filter(([name, count]) => count > 0 || availableCategories.value.includes(name))
       .map(([name, count]) => ({ name, count })),
   ]
 })
@@ -200,8 +223,8 @@ const categorySections = computed(() => {
   }
 
   const orderedNames = [
-    ...DEFAULT_CATEGORIES.filter((c) => grouped.has(c)),
-    ...Array.from(grouped.keys()).filter((c) => !DEFAULT_CATEGORIES.includes(c)),
+    ...availableCategories.value.filter((c) => grouped.has(c)),
+    ...Array.from(grouped.keys()).filter((c) => !availableCategories.value.includes(c)),
   ]
 
   return orderedNames.map((name) => ({
@@ -1185,10 +1208,9 @@ async function handleConfirmModalAction() {
           <div class="form-group flex-1">
             <label for="itemCategory" class="form-label">Category *</label>
             <select id="itemCategory" v-model="formData.category" class="form-select">
-              <option value="Meals">Meals</option>
-              <option value="Snacks">Snacks</option>
-              <option value="Drinks">Drinks</option>
-              <option value="Others">Others</option>
+              <option v-for="cat in availableCategories" :key="cat" :value="cat">
+                {{ cat }}
+              </option>
             </select>
           </div>
 

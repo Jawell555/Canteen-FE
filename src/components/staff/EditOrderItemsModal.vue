@@ -251,12 +251,7 @@ function handleSave() {
         </template>
       </BaseAlert>
 
-      <BaseAlert
-        v-if="displayedError"
-        variant="danger"
-        :dismissible="true"
-        @dismiss="clearErrors"
-      >
+      <BaseAlert v-if="displayedError" variant="danger" :dismissible="true" @dismiss="clearErrors">
         {{ displayedError }}
       </BaseAlert>
 
@@ -303,9 +298,7 @@ function handleSave() {
                 class="remove-line-btn touch-target-staff"
                 :disabled="draftItems.length <= 1"
                 :title="
-                  draftItems.length <= 1
-                    ? 'Order needs at least 1 item'
-                    : 'Remove item from order'
+                  draftItems.length <= 1 ? 'Order needs at least 1 item' : 'Remove item from order'
                 "
                 aria-label="Remove item"
                 @click="removeLine(line.key)"
@@ -327,11 +320,7 @@ function handleSave() {
 
       <!-- Add Menu Item Selector -->
       <div class="add-item-bar">
-        <select
-          v-model="selectedAddMenuId"
-          class="add-select"
-          aria-label="Select menu item to add"
-        >
+        <select v-model="selectedAddMenuId" class="add-select" aria-label="Select menu item to add">
           <option value="">+ Add another menu item...</option>
           <option
             v-for="opt in addableMenuOptions"

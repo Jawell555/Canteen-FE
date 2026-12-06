@@ -162,6 +162,10 @@ function downloadReceiptPng() {
     isDownloading.value = false
   }
 }
+
+function printReceiptPdf() {
+  window.print()
+}
 </script>
 
 <template>
@@ -225,7 +229,7 @@ function downloadReceiptPng() {
       </footer>
     </div>
 
-    <!-- Download Trigger -->
+    <!-- Download & Print / PDF Trigger -->
     <div class="download-bar">
       <BaseButton
         variant="primary"
@@ -235,6 +239,9 @@ function downloadReceiptPng() {
         @click="downloadReceiptPng"
       >
         📥 Download Digital Receipt (PNG)
+      </BaseButton>
+      <BaseButton variant="outline" block size="md" @click="printReceiptPdf">
+        🖨️ Print / Save as PDF
       </BaseButton>
     </div>
   </div>
@@ -403,5 +410,32 @@ function downloadReceiptPng() {
 .download-bar {
   width: 100%;
   max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .thermal-receipt,
+  .thermal-receipt * {
+    visibility: visible;
+  }
+
+  .thermal-receipt {
+    position: fixed;
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%);
+    box-shadow: none !important;
+    border: 1px solid #000 !important;
+  }
+
+  .download-bar {
+    display: none !important;
+  }
 }
 </style>

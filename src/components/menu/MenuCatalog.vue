@@ -604,7 +604,7 @@ const displaySections = computed(() => {
 @media (hover: hover) and (pointer: fine) {
   .favorite-heart-btn:hover {
     transform: scale(1.1);
-    background: #ffffff;
+    background: var(--color-bg-surface);
   }
 }
 
@@ -669,9 +669,9 @@ const displaySections = computed(() => {
 .skeleton-card {
   cursor: default;
   pointer-events: none;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-subtle);
 }
 
 .skeleton-img-box {

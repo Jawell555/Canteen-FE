@@ -1,6 +1,8 @@
 import { ref, computed } from 'vue'
 import { api, ApiError } from '../services/api'
 import { useCart } from './useCart'
+import { syncPreferencesFromUser } from './usePreferences'
+import { resetNotificationsState } from './useNotifications'
 
 // Shared module-level reactive state
 const user = ref(JSON.parse(localStorage.getItem('canteena_user') || 'null'))
@@ -58,8 +60,10 @@ export function useAuth() {
 
     if (userData) {
       localStorage.setItem('canteena_user', JSON.stringify(userData))
+      syncPreferencesFromUser(userData)
     } else {
       localStorage.removeItem('canteena_user')
+      resetNotificationsState()
     }
 
     const { syncCartOnLogin, resetToGuestCart } = useCart()
@@ -155,6 +159,7 @@ export function useAuth() {
 
     if (userData) {
       localStorage.setItem('canteena_user', JSON.stringify(userData))
+      syncPreferencesFromUser(userData)
     } else {
       localStorage.removeItem('canteena_user')
     }

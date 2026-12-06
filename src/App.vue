@@ -4,12 +4,24 @@ import { useRoute } from 'vue-router'
 import AppNavbar from './components/common/AppNavbar.vue'
 import AppFooter from './components/common/AppFooter.vue'
 import CartDrawer from './components/common/CartDrawer.vue'
+import AboutCanteenaModal from './components/common/AboutCanteenaModal.vue'
+import HelpSupportModal from './components/common/HelpSupportModal.vue'
+import FaqModal from './components/common/FaqModal.vue'
 import { useCart } from './composables/useCart'
 import { useAuth } from './composables/useAuth'
+import { usePreferences } from './composables/usePreferences'
 
 const route = useRoute()
 const { itemCount, fetchServerCart } = useCart()
 const { user, isAuthenticated, isCustomer, fetchUser } = useAuth()
+const {
+  isAboutModalOpen,
+  isHelpModalOpen,
+  isFaqModalOpen,
+  closeAboutModal,
+  closeHelpModal,
+  closeFaqModal,
+} = usePreferences()
 const isCartDrawerOpen = ref(false)
 
 const showCustomerFooter = computed(
@@ -45,6 +57,9 @@ onMounted(async () => {
     </main>
 
     <AppFooter v-if="showCustomerFooter" />
+    <AboutCanteenaModal :is-open="isAboutModalOpen" @close="closeAboutModal" />
+    <HelpSupportModal :is-open="isHelpModalOpen" @close="closeHelpModal" />
+    <FaqModal :is-open="isFaqModalOpen" @close="closeFaqModal" />
   </div>
 </template>
 

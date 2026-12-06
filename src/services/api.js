@@ -7,6 +7,32 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000
 const DEFAULT_TIMEOUT_MS = 15000
 const GUEST_TOKEN_KEY = 'canteena_guest_token'
 const inflightGetRequests = new Map()
+const responseCache = new Map()
+const MAX_CACHE_ENTRIES = 100
+
+function setCachedResponse(cacheKey, data, ttlMs) {
+  if (!ttlMs || ttlMs <= 0) return
+  if (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value
+    if (oldestKey) responseCache.delete(oldestKey)
+  }
+  responseCache.set(cacheKey, {
+    data,
+    expiresAt: Date.now() + ttlMs,
+  })
+}
+
+export function invalidateApiCache(prefix = '') {
+  if (!prefix) {
+    responseCache.clear()
+    return
+  }
+  for (const key of responseCache.keys()) {
+    if (key.includes(prefix)) {
+      responseCache.delete(key)
+    }
+  }
+}
 
 export function getOrCreateGuestToken() {
   let guestToken = localStorage.getItem(GUEST_TOKEN_KEY)
@@ -42,21 +68,46 @@ async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
   const method = (options.method || 'GET').toUpperCase()
   const token = localStorage.getItem('canteena_token')
+  const cacheTtlMs = Number(options.cacheTtlMs || 0)
+  const cacheKey = `${url}::${token || ''}`
+
+  if (method !== 'GET') {
+    // Any state-changing AJAX request clears short-lived GET cache to prevent stale reads
+    responseCache.clear()
+  }
+
+  if (method === 'GET' && cacheTtlMs > 0 && !options.forceRefresh) {
+    const cached = responseCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data
+    }
+    if (cached) {
+      responseCache.delete(cacheKey)
+    }
+  }
 
   if (method === 'GET' && !options.skipDedup && !options.signal) {
-    const dedupKey = `${url}::${token || ''}`
-    if (inflightGetRequests.has(dedupKey)) {
-      return inflightGetRequests.get(dedupKey)
+    if (inflightGetRequests.has(cacheKey)) {
+      return inflightGetRequests.get(cacheKey)
     }
 
-    const sharedPromise = executeFetch(url, options, token).finally(() => {
-      inflightGetRequests.delete(dedupKey)
-    })
-    inflightGetRequests.set(dedupKey, sharedPromise)
+    const sharedPromise = executeFetch(url, options, token)
+      .then((res) => {
+        setCachedResponse(cacheKey, res, cacheTtlMs)
+        return res
+      })
+      .finally(() => {
+        inflightGetRequests.delete(cacheKey)
+      })
+    inflightGetRequests.set(cacheKey, sharedPromise)
     return sharedPromise
   }
 
-  return executeFetch(url, options, token)
+  const res = await executeFetch(url, options, token)
+  if (method === 'GET') {
+    setCachedResponse(cacheKey, res, cacheTtlMs)
+  }
+  return res
 }
 
 async function executeFetch(url, options, token) {
@@ -94,6 +145,7 @@ async function executeFetch(url, options, token) {
     if (!response.ok) {
       // Clear stale auth session globally on 401 when a bearer token was sent
       if (response.status === 401 && token && !url.includes('/auth/login')) {
+        responseCache.clear()
         localStorage.removeItem('canteena_token')
         localStorage.removeItem('canteena_user')
         if (typeof window !== 'undefined') {
@@ -170,6 +222,8 @@ export const api = {
       ...options,
     })
   },
+
+  invalidateCache: invalidateApiCache,
 }
 
 export default api
