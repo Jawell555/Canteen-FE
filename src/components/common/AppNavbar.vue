@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth'
+import { useNotifications } from '../../composables/useNotifications'
 import LoginModal from './LoginModal.vue'
 import RegisterModal from './RegisterModal.vue'
 
@@ -29,18 +30,81 @@ const {
   closeRegisterModal,
   logout,
 } = useAuth()
+const {
+  filteredNotifications,
+  unreadCount,
+  isLoadingNotifications,
+  categoryFilter,
+  prefState,
+  fetchNotifications,
+  markAsRead,
+  markAllAsRead,
+  startNotificationPolling,
+  stopNotificationPolling,
+} = useNotifications()
 const showCustomerNav = computed(() => user.value?.role !== 'staff' && !isAdmin.value)
 
 const isMobileDrawerOpen = ref(false)
 const isAccountMenuOpen = ref(false)
+const isNotifPanelOpen = ref(false)
+const navbarActionsRef = ref(null)
 
 function toggleAccountMenu() {
+  isNotifPanelOpen.value = false
   isAccountMenuOpen.value = !isAccountMenuOpen.value
 }
 
 function closeAccountMenu() {
   isAccountMenuOpen.value = false
 }
+
+function toggleNotifPanel() {
+  isAccountMenuOpen.value = false
+  isNotifPanelOpen.value = !isNotifPanelOpen.value
+  if (isNotifPanelOpen.value) {
+    fetchNotifications()
+  }
+}
+
+function closeNotifPanel() {
+  isNotifPanelOpen.value = false
+}
+
+async function handleNotificationClick(notif) {
+  await markAsRead(notif.key)
+  closeNotifPanel()
+  if (notif.link) {
+    router.push(notif.link)
+  }
+}
+
+function handleDocumentClick(event) {
+  if (navbarActionsRef.value && !navbarActionsRef.value.contains(event.target)) {
+    isAccountMenuOpen.value = false
+    isNotifPanelOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleDocumentClick)
+  if (isAuthenticated.value) {
+    startNotificationPolling()
+  }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleDocumentClick)
+  stopNotificationPolling()
+})
+
+watch(isAuthenticated, (authed) => {
+  if (authed) {
+    startNotificationPolling()
+  } else {
+    stopNotificationPolling()
+    isNotifPanelOpen.value = false
+  }
+})
 
 function toggleMobileDrawer() {
   isMobileDrawerOpen.value = !isMobileDrawerOpen.value
@@ -82,6 +146,7 @@ watch(
   () => {
     closeMobileDrawer()
     closeAccountMenu()
+    closeNotifPanel()
   },
 )
 
@@ -194,10 +259,169 @@ watch(isMobileDrawerOpen, (isOpen) => {
           >
             Customer Reviews
           </router-link>
+          <router-link
+            :to="{ path: '/admin', query: { tab: 'inbox' } }"
+            class="nav-link"
+            :class="{ active: currentRouteName === 'admin' && currentTab === 'inbox' }"
+          >
+            Support &amp; Promos
+          </router-link>
         </template>
       </nav>
 
-      <div class="navbar-actions">
+      <div ref="navbarActionsRef" class="navbar-actions">
+        <!-- NOTIFICATION BELL & PANEL (ALL AUTHENTICATED ROLES) -->
+        <div v-if="isAuthenticated" class="notif-dropdown">
+          <button
+            type="button"
+            class="notif-trigger-btn"
+            :aria-expanded="isNotifPanelOpen"
+            aria-haspopup="true"
+            aria-label="Open notifications"
+            @click="toggleNotifPanel"
+          >
+            <svg
+              class="notif-bell-svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            <span v-if="unreadCount > 0" class="notif-badge tabular-nums">
+              {{ unreadCount > 99 ? '99+' : unreadCount }}
+            </span>
+          </button>
+
+          <Transition name="dropdown">
+            <div
+              v-if="isNotifPanelOpen"
+              class="notif-panel"
+              role="region"
+              aria-label="Notifications panel"
+            >
+              <div class="notif-panel-header">
+                <div>
+                  <strong>Notifications</strong>
+                  <span v-if="unreadCount > 0" class="notif-unread-sub tabular-nums">
+                    {{ unreadCount }} unread
+                  </span>
+                </div>
+                <div class="notif-header-actions">
+                  <button
+                    v-if="unreadCount > 0"
+                    type="button"
+                    class="notif-link-btn"
+                    @click="markAllAsRead"
+                  >
+                    Mark all read
+                  </button>
+                  <router-link
+                    to="/settings#notifications"
+                    class="notif-settings-link"
+                    title="Notification Settings"
+                    @click="closeNotifPanel"
+                  >
+                    ⚙️
+                  </router-link>
+                </div>
+              </div>
+
+              <div class="notif-filter-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  class="notif-tab"
+                  :class="{ active: categoryFilter === 'all' }"
+                  @click="categoryFilter = 'all'"
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="notif-tab"
+                  :class="{ active: categoryFilter === 'order_update' }"
+                  @click="categoryFilter = 'order_update'"
+                >
+                  Order Updates
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="notif-tab"
+                  :class="{ active: categoryFilter === 'promotions' }"
+                  @click="categoryFilter = 'promotions'"
+                >
+                  Promos &amp; News
+                </button>
+              </div>
+
+              <div class="notif-list">
+                <div
+                  v-if="!prefState.order_updates && !prefState.promotions"
+                  class="notif-muted-banner"
+                >
+                  <p>Order &amp; promotion notifications are currently turned off in Settings.</p>
+                  <router-link
+                    to="/settings#notifications"
+                    class="notif-link-btn"
+                    @click="closeNotifPanel"
+                  >
+                    Manage Notification Settings →
+                  </router-link>
+                </div>
+                <div
+                  v-else-if="isLoadingNotifications && filteredNotifications.length === 0"
+                  class="notif-empty"
+                >
+                  Loading notifications...
+                </div>
+                <div v-else-if="filteredNotifications.length === 0" class="notif-empty">
+                  <template v-if="categoryFilter === 'order_update' && !prefState.order_updates">
+                    Order Update notifications are turned off in Settings.
+                  </template>
+                  <template v-else-if="categoryFilter === 'promotions' && !prefState.promotions">
+                    Promotions &amp; Announcements notifications are turned off in Settings.
+                  </template>
+                  <template v-else>No notifications yet.</template>
+                </div>
+                <button
+                  v-else
+                  v-for="notif in filteredNotifications"
+                  :key="notif.key"
+                  type="button"
+                  class="notif-item"
+                  :class="{ unread: !notif.is_read }"
+                  @click="handleNotificationClick(notif)"
+                >
+                  <span class="notif-type-icon" aria-hidden="true">
+                    {{
+                      notif.category === 'order_update'
+                        ? '🧾'
+                        : notif.category === 'promotion'
+                          ? '🎉'
+                          : '📢'
+                    }}
+                  </span>
+                  <div class="notif-item-body">
+                    <div class="notif-item-title-row">
+                      <span class="notif-item-title">{{ notif.title }}</span>
+                      <span v-if="!notif.is_read" class="unread-dot" aria-hidden="true"></span>
+                    </div>
+                    <p class="notif-item-msg">{{ notif.message }}</p>
+                    <time class="notif-item-time">{{ notif.formatted_time }}</time>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </Transition>
+        </div>
         <!-- ACCOUNT DROPDOWN - LOGGED IN USERS -->
         <div v-if="isAuthenticated" class="account-dropdown">
           <button
@@ -448,6 +672,15 @@ watch(isMobileDrawerOpen, (isOpen) => {
                     >
                       <span class="nav-icon" aria-hidden="true">⭐</span>
                       <span>Customer Reviews</span>
+                    </router-link>
+                    <router-link
+                      :to="{ path: '/admin', query: { tab: 'inbox' } }"
+                      class="drawer-nav-item staff-item"
+                      :class="{ active: currentRouteName === 'admin' && currentTab === 'inbox' }"
+                      @click="closeMobileDrawer"
+                    >
+                      <span class="nav-icon" aria-hidden="true">📢</span>
+                      <span>Support &amp; Promos</span>
                     </router-link>
                   </template>
                 </nav>
@@ -1106,5 +1339,219 @@ watch(isMobileDrawerOpen, (isOpen) => {
   .login-btn {
     display: none;
   }
+}
+
+/* NOTIFICATION BELL & PANEL */
+.notif-dropdown {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.notif-trigger-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.notif-trigger-btn:hover {
+  border-color: var(--color-primary-base);
+  color: var(--color-primary-base);
+}
+
+.notif-bell-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-base);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-bg-surface);
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 350px;
+  max-width: calc(100vw - 24px);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-elevated);
+  z-index: 220;
+  overflow: hidden;
+}
+
+.notif-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.notif-panel-header strong {
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.notif-unread-sub {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-primary-base);
+}
+
+.notif-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notif-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary-base);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.notif-settings-link {
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.notif-filter-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  background-color: var(--color-bg-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.notif-tab {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.notif-tab.active {
+  background-color: var(--color-bg-surface);
+  color: var(--color-primary-base);
+  box-shadow: var(--shadow-subtle);
+}
+
+.notif-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.notif-item:hover {
+  background-color: var(--color-bg-subtle);
+}
+
+.notif-item.unread {
+  background-color: var(--color-primary-subtle);
+}
+
+.notif-type-icon {
+  font-size: 18px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.notif-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-item-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-primary-base);
+  flex-shrink: 0;
+}
+
+.notif-item-msg {
+  margin: 3px 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.notif-item-time {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.notif-empty,
+.notif-muted-banner {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 </style>

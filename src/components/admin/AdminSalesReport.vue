@@ -1,9 +1,25 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../../services/api'
 
 const currentPeriod = ref('daily')
 const isLoading = ref(true)
+const hasLoadedOnce = ref(false)
+const showAllItems = ref(false)
+const dateRangeError = ref('')
+const reportCache = new Map()
+
+function toIsoDate(d) {
+  return d.toISOString().slice(0, 10)
+}
+
+const todayDate = new Date()
+const weekAgoDate = new Date(todayDate)
+weekAgoDate.setDate(weekAgoDate.getDate() - 6)
+
+const customStartDate = ref(toIsoDate(weekAgoDate))
+const customEndDate = ref(toIsoDate(todayDate))
+
 let activeReportController = null
 
 function createEmptyReport(period = 'daily') {
@@ -11,6 +27,7 @@ function createEmptyReport(period = 'daily') {
     daily: 'Today',
     weekly: 'Past 7 Days',
     monthly: 'Past 30 Days',
+    custom: 'Custom Range',
   }
 
   return {
@@ -26,12 +43,47 @@ function createEmptyReport(period = 'daily') {
       counter_cash: { amount: 0, count: 0, percentage: 0 },
     },
     top_selling_items: [],
+    all_selling_items: [],
   }
 }
 
 const reportData = ref(createEmptyReport('daily'))
 
+const displayedItems = computed(() => {
+  if (showAllItems.value && reportData.value.all_selling_items.length > 0) {
+    return reportData.value.all_selling_items
+  }
+  return reportData.value.top_selling_items
+})
+
 async function fetchReport(period = 'daily') {
+  dateRangeError.value = ''
+
+  if (period === 'custom') {
+    if (!customStartDate.value || !customEndDate.value) {
+      dateRangeError.value = 'Please select both start and end dates.'
+      return
+    }
+    if (customStartDate.value > customEndDate.value) {
+      dateRangeError.value = 'Start date must be on or before end date.'
+      return
+    }
+  }
+
+  const params = new URLSearchParams({ period })
+  if (period === 'custom') {
+    params.set('start_date', customStartDate.value)
+    params.set('end_date', customEndDate.value)
+  }
+  const cacheKey = params.toString()
+
+  const cached = reportCache.get(cacheKey)
+  if (cached) {
+    reportData.value = cached
+    hasLoadedOnce.value = true
+    isLoading.value = false
+  }
+
   if (activeReportController) {
     activeReportController.abort()
   }
@@ -39,26 +91,36 @@ async function fetchReport(period = 'daily') {
   activeReportController = controller
 
   currentPeriod.value = period
-  isLoading.value = true
+  isLoading.value = !hasLoadedOnce.value
   try {
-    const res = await api.get(`/admin/reports/sales?period=${period}`, {
+    const res = await api.get(`/admin/reports/sales?${cacheKey}`, {
       signal: controller.signal,
     })
     if (controller.signal.aborted) return
     if (res.data) {
       const empty = createEmptyReport(period)
-      reportData.value = {
+      const parsed = {
         date: res.data.date || empty.date,
         metrics: res.data.metrics || empty.metrics,
         payment_split: res.data.payment_split || empty.payment_split,
         top_selling_items: Array.isArray(res.data.top_selling_items)
           ? res.data.top_selling_items
           : [],
+        all_selling_items: Array.isArray(res.data.all_selling_items)
+          ? res.data.all_selling_items
+          : Array.isArray(res.data.top_selling_items)
+            ? res.data.top_selling_items
+            : [],
       }
+      reportCache.set(cacheKey, parsed)
+      reportData.value = parsed
+      hasLoadedOnce.value = true
     }
   } catch {
     if (controller.signal.aborted) return
-    reportData.value = createEmptyReport(period)
+    if (!hasLoadedOnce.value) {
+      reportData.value = createEmptyReport(period)
+    }
   } finally {
     if (activeReportController === controller) {
       activeReportController = null
@@ -79,7 +141,75 @@ onUnmounted(() => {
 })
 
 function setPeriod(period) {
+  currentPeriod.value = period
   fetchReport(period)
+}
+
+function escapeCsvCell(val) {
+  const str = String(val ?? '')
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
+function exportCsv() {
+  const rows = [
+    ['SmartCanteen Sales Report'],
+    ['Period', currentPeriod.value.toUpperCase()],
+    ['Range Label', reportData.value.date],
+    ['Generated At', new Date().toLocaleString()],
+    [],
+    ['Summary Metrics', 'Value'],
+    ['Gross Revenue (PHP)', Number(reportData.value.metrics.total_revenue || 0).toFixed(2)],
+    ['Orders Completed', reportData.value.metrics.total_orders_completed || 0],
+    ['Orders Cancelled', reportData.value.metrics.total_orders_cancelled || 0],
+    [
+      'Average Order Value (PHP)',
+      Number(reportData.value.metrics.average_order_value || 0).toFixed(2),
+    ],
+    [],
+    ['Payment Method', 'Orders', 'Amount (PHP)', 'Share (%)'],
+    [
+      'GCash / E-Wallet',
+      reportData.value.payment_split.gcash.count || 0,
+      Number(reportData.value.payment_split.gcash.amount || 0).toFixed(2),
+      reportData.value.payment_split.gcash.percentage || 0,
+    ],
+    [
+      'Counter Cash',
+      reportData.value.payment_split.counter_cash.count || 0,
+      Number(reportData.value.payment_split.counter_cash.amount || 0).toFixed(2),
+      reportData.value.payment_split.counter_cash.percentage || 0,
+    ],
+    [],
+    ['Item Sales Breakdown'],
+    ['Rank', 'Item Name', 'Units Sold', 'Total Revenue (PHP)'],
+  ]
+
+  const itemsForExport =
+    reportData.value.all_selling_items.length > 0
+      ? reportData.value.all_selling_items
+      : reportData.value.top_selling_items
+
+  itemsForExport.forEach((item, idx) => {
+    rows.push([idx + 1, item.name, item.quantity_sold, Number(item.total_sales || 0).toFixed(2)])
+  })
+
+  const csvContent = rows.map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `canteen-sales-${currentPeriod.value}-${toIsoDate(new Date())}.csv`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+function printReport() {
+  window.print()
 }
 </script>
 
@@ -92,33 +222,73 @@ function setPeriod(period) {
         <p class="section-sub">Comprehensive financial metrics for {{ reportData.date }}</p>
       </div>
 
-      <div class="period-toggle-group" role="group" aria-label="Reporting period">
-        <button
-          type="button"
-          class="period-pill"
-          :class="{ active: currentPeriod === 'daily' }"
-          @click="setPeriod('daily')"
-        >
-          Daily
-        </button>
-        <button
-          type="button"
-          class="period-pill"
-          :class="{ active: currentPeriod === 'weekly' }"
-          @click="setPeriod('weekly')"
-        >
-          Weekly
-        </button>
-        <button
-          type="button"
-          class="period-pill"
-          :class="{ active: currentPeriod === 'monthly' }"
-          @click="setPeriod('monthly')"
-        >
-          Monthly
-        </button>
+      <div class="report-controls no-print">
+        <div class="period-toggle-group" role="group" aria-label="Reporting period">
+          <button
+            type="button"
+            class="period-pill"
+            :class="{ active: currentPeriod === 'daily' }"
+            @click="setPeriod('daily')"
+          >
+            Daily
+          </button>
+          <button
+            type="button"
+            class="period-pill"
+            :class="{ active: currentPeriod === 'weekly' }"
+            @click="setPeriod('weekly')"
+          >
+            Weekly
+          </button>
+          <button
+            type="button"
+            class="period-pill"
+            :class="{ active: currentPeriod === 'monthly' }"
+            @click="setPeriod('monthly')"
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            class="period-pill"
+            :class="{ active: currentPeriod === 'custom' }"
+            @click="setPeriod('custom')"
+          >
+            Custom
+          </button>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="export-btn" :disabled="isLoading" @click="exportCsv">
+            ⬇ Export CSV
+          </button>
+          <button type="button" class="export-btn" :disabled="isLoading" @click="printReport">
+            🖨️ Print / PDF
+          </button>
+        </div>
       </div>
     </header>
+
+    <!-- Custom Date Range Bar -->
+    <div v-if="currentPeriod === 'custom'" class="custom-range-bar no-print">
+      <div class="date-field">
+        <label for="sales-start-date">From</label>
+        <input id="sales-start-date" v-model="customStartDate" type="date" class="date-input" />
+      </div>
+      <div class="date-field">
+        <label for="sales-end-date">To</label>
+        <input id="sales-end-date" v-model="customEndDate" type="date" class="date-input" />
+      </div>
+      <button
+        type="button"
+        class="apply-range-btn"
+        :disabled="isLoading"
+        @click="fetchReport('custom')"
+      >
+        Apply Range
+      </button>
+      <span v-if="dateRangeError" class="range-error" role="alert">{{ dateRangeError }}</span>
+    </div>
 
     <!-- Key Performance Metric Cards -->
     <div v-if="isLoading" class="metrics-grid" aria-busy="true" aria-label="Loading sales metrics">
@@ -215,9 +385,21 @@ function setPeriod(period) {
       </div>
     </section>
 
-    <!-- Top Selling Items Ranking Table -->
-    <section class="ranking-card" aria-label="Top-selling food items">
-      <h3 class="card-subtitle">Top-Selling Menu Items</h3>
+    <!-- Top Selling / All Sold Items Ranking Table -->
+    <section class="ranking-card" aria-label="Menu items sales breakdown">
+      <div class="ranking-header">
+        <h3 class="card-subtitle">
+          {{ showAllItems ? 'All Sold Menu Items' : 'Top-Selling Menu Items' }}
+        </h3>
+        <button
+          v-if="reportData.all_selling_items.length > reportData.top_selling_items.length"
+          type="button"
+          class="toggle-items-btn no-print"
+          @click="showAllItems = !showAllItems"
+        >
+          {{ showAllItems ? 'Show Top 5' : `Show All (${reportData.all_selling_items.length})` }}
+        </button>
+      </div>
       <table class="ranking-table">
         <thead>
           <tr>
@@ -240,16 +422,12 @@ function setPeriod(period) {
               </td>
             </tr>
           </template>
-          <tr v-else-if="reportData.top_selling_items.length === 0">
+          <tr v-else-if="displayedItems.length === 0">
             <td colspan="4" class="empty-ranking-cell">
               No completed sales recorded for this period yet.
             </td>
           </tr>
-          <tr
-            v-else
-            v-for="(item, idx) in reportData.top_selling_items"
-            :key="item.menu_item_id || idx"
-          >
+          <tr v-else v-for="(item, idx) in displayedItems" :key="item.menu_item_id || idx">
             <td class="tabular-nums font-bold">#{{ idx + 1 }}</td>
             <td class="font-semibold">{{ item.name }}</td>
             <td class="text-right tabular-nums">{{ item.quantity_sold }}</td>
@@ -482,7 +660,7 @@ function setPeriod(period) {
 }
 
 .ranking-table tr:hover td {
-  background-color: #faf8f5;
+  background-color: var(--color-bg-subtle);
 }
 
 .text-right {
@@ -564,5 +742,107 @@ function setPeriod(period) {
 }
 .skel-ml-auto {
   margin-left: auto;
+}
+
+.report-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.export-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.export-btn,
+.toggle-items-btn,
+.apply-range-btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.apply-range-btn {
+  background-color: var(--color-primary-base);
+  border-color: var(--color-primary-base);
+  color: #ffffff;
+}
+
+.export-btn:disabled,
+.apply-range-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.custom-range-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.date-field label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.date-input {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+}
+
+.range-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-danger, #b91c1c);
+}
+
+.ranking-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.ranking-header .card-subtitle {
+  margin-bottom: 0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .metric-card,
+  .split-card,
+  .ranking-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+    break-inside: avoid;
+  }
 }
 </style>

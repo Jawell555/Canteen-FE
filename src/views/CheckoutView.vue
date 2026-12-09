@@ -45,6 +45,7 @@ function getLineTotalFormatted(item) {
 const customerName = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref('gcash')
+const referenceNumber = ref('')
 const gcashQrUrl = ref(null)
 const isLoadingQr = ref(false)
 const isQrZoomOpen = ref(false)
@@ -138,6 +139,9 @@ async function handlePlaceOrder() {
         formData.append('customer_phone', customerPhone.value.trim())
       }
       formData.append('payment_method', paymentMethod.value)
+      if (referenceNumber.value.trim()) {
+        formData.append('reference_number', referenceNumber.value.trim())
+      }
       formData.append('proof_image', proofFile.value)
       formData.append('items', JSON.stringify(checkoutItems))
       requestBody = formData
@@ -176,6 +180,7 @@ async function handlePlaceOrder() {
         status: orderData?.status || 'pending',
         total: Number(orderData?.total_amount || 0),
         payment_method: paymentMethod.value === 'gcash' ? 'GCash' : 'Cash at Counter',
+        reference_number: paymentMethod.value === 'gcash' ? referenceNumber.value.trim() : '',
         has_feedback: false,
         items: rawItems.map((it) => ({
           id: it.menu_item_id || it.id,
@@ -332,6 +337,25 @@ async function handlePlaceOrder() {
                 </div>
 
                 <div class="form-group">
+                  <label for="gcashReferenceNumber" class="form-label"
+                    >GCash Reference Number (Optional)</label
+                  >
+                  <input
+                    id="gcashReferenceNumber"
+                    v-model="referenceNumber"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="100"
+                    class="form-input tabular-nums"
+                    placeholder="e.g., 1002938475618"
+                  />
+                  <span class="field-hint"
+                    >Enter the reference number from your GCash receipt for faster
+                    verification.</span
+                  >
+                </div>
+
+                <div class="form-group mt-4">
                   <label for="gcashProof" class="form-label">Upload GCash Receipt Proof *</label>
                   <input
                     id="gcashProof"
@@ -584,6 +608,12 @@ async function handlePlaceOrder() {
   color: var(--color-text-primary);
 }
 
+.field-hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
 .form-input {
   padding: 10px 14px;
   border-radius: var(--radius-md);
@@ -774,7 +804,7 @@ async function handlePlaceOrder() {
   display: flex;
   justify-content: center;
   padding: var(--space-3);
-  background-color: #ffffff;
+  background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
 }
@@ -796,7 +826,7 @@ async function handlePlaceOrder() {
   display: flex;
   justify-content: center;
   padding: var(--space-2);
-  background: #ffffff;
+  background: var(--color-bg-surface);
   border-radius: var(--radius-md);
 }
 

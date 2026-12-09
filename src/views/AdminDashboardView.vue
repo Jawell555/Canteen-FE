@@ -9,27 +9,117 @@ import AdminReviews from '../components/admin/AdminReviews.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseModal from '../components/common/BaseModal.vue'
+import ConfirmModal from '../components/common/ConfirmModal.vue'
 
 const route = useRoute()
 const { isAdmin, isAuthenticated } = useAuth()
 
 const activeTab = computed(() =>
-  ['menu', 'reports', 'staff', 'audit', 'reviews'].includes(route.query.tab)
+  ['menu', 'reports', 'staff', 'audit', 'reviews', 'inbox'].includes(route.query.tab)
     ? route.query.tab
     : 'reports',
 )
 
 const staffList = ref([])
 const auditLogs = ref([])
+const auditPagination = ref({ current_page: 1, per_page: 25, total: 0, last_page: 1 })
 const isLoadingStaff = ref(false)
 const isLoadingLogs = ref(false)
 
+// Menu Sub-tab & Category CRUD
+const menuSubTab = ref('items')
+const menuRefreshKey = ref(0)
+const categoriesList = ref([])
+const isLoadingCategories = ref(false)
+const categoryActionError = ref('')
+const isCategoryModalOpen = ref(false)
+const isEditingCategory = ref(false)
+const isSavingCategory = ref(false)
+const categoryModalError = ref('')
+const editingCategoryId = ref(null)
+const categoryFormName = ref('')
+const categoryFormOrder = ref(0)
+const categoryFormActive = ref(true)
+
+// Staff Create & Edit/Reset Password Modals
 const isStaffModalOpen = ref(false)
 const isSavingStaff = ref(false)
 const staffModalError = ref('')
 const newStaffName = ref('')
 const newStaffEmail = ref('')
 const newStaffPassword = ref('')
+
+const isEditStaffModalOpen = ref(false)
+const isUpdatingStaff = ref(false)
+const editStaffError = ref('')
+const editingStaffId = ref(null)
+const editStaffName = ref('')
+const editStaffEmail = ref('')
+const editStaffPhone = ref('')
+const editStaffPassword = ref('')
+
+// Transaction Logs & Audit Trail Sub-tabs & Filters
+const auditSubTab = ref('transactions')
+const transactionsList = ref([])
+const txPagination = ref({ current_page: 1, per_page: 15, total: 0, last_page: 1 })
+const isLoadingTransactions = ref(false)
+const txSearch = ref('')
+const txStatusFilter = ref('')
+const txPaymentFilter = ref('')
+const txStartDate = ref('')
+const txEndDate = ref('')
+const auditSearch = ref('')
+const auditActionFilter = ref('')
+const auditRoleFilter = ref('')
+const auditStartDate = ref('')
+const auditEndDate = ref('')
+
+// Support Tickets & Announcements (Inbox tab)
+const inboxSubTab = ref('announcements')
+const announcementsList = ref([])
+const isLoadingAnnouncements = ref(false)
+const annTypeFilter = ref('')
+const annSearch = ref('')
+const isAnnouncementModalOpen = ref(false)
+const isEditingAnnouncement = ref(false)
+const isSavingAnnouncement = ref(false)
+const announcementError = ref('')
+const editingAnnouncementId = ref(null)
+const annFormTitle = ref('')
+const annFormMessage = ref('')
+const annFormType = ref('announcement')
+const annFormActive = ref(true)
+
+const supportTicketsList = ref([])
+const ticketsPagination = ref({ current_page: 1, per_page: 15, total: 0, last_page: 1 })
+const isLoadingTickets = ref(false)
+const ticketStatusFilter = ref('')
+const ticketCategoryFilter = ref('')
+const ticketSearch = ref('')
+const isTicketModalOpen = ref(false)
+const isUpdatingTicket = ref(false)
+const ticketModalError = ref('')
+const selectedTicket = ref(null)
+const ticketReplyStatus = ref('resolved')
+const ticketAdminReply = ref('')
+
+let txSearchTimer = null
+let auditSearchTimer = null
+let annSearchTimer = null
+let ticketSearchTimer = null
+let txAbortController = null
+let auditAbortController = null
+let annAbortController = null
+let ticketAbortController = null
+
+const confirmDialog = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  confirmLabel: 'Delete',
+  actionType: '',
+  target: null,
+})
 
 // GCash QR Code Management
 const gcashQrUrl = ref(null)
@@ -109,52 +199,469 @@ async function handleUploadGcashQr() {
   }
 }
 
-async function fetchStaffAndLogs() {
+async function fetchCategories() {
   if (!isAuthenticated.value || !isAdmin.value) {
-    staffList.value = []
+    categoriesList.value = []
+    return
+  }
+  isLoadingCategories.value = true
+  categoryActionError.value = ''
+  try {
+    const res = await api.get('/admin/categories', { skipDedup: true })
+    categoriesList.value = Array.isArray(res.data?.categories) ? res.data.categories : []
+  } catch {
+    categoriesList.value = []
+  } finally {
+    isLoadingCategories.value = false
+  }
+}
+
+async function fetchAuditLogs(page = 1) {
+  if (!isAuthenticated.value || !isAdmin.value) {
     auditLogs.value = []
     return
   }
+  if (auditAbortController) auditAbortController.abort()
+  const controller = new AbortController()
+  auditAbortController = controller
+  isLoadingLogs.value = auditLogs.value.length === 0
 
-  isLoadingStaff.value = true
-  isLoadingLogs.value = true
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: '25',
+    })
+    if (auditSearch.value.trim()) params.set('search', auditSearch.value.trim())
+    if (auditActionFilter.value) params.set('action', auditActionFilter.value)
+    if (auditRoleFilter.value) params.set('role', auditRoleFilter.value)
+    if (auditStartDate.value) params.set('start_date', auditStartDate.value)
+    if (auditEndDate.value) params.set('end_date', auditEndDate.value)
 
-  await Promise.all([
-    api
-      .get('/admin/staff')
-      .then((staffRes) => {
-        staffList.value = Array.isArray(staffRes.data?.staff)
-          ? staffRes.data.staff.filter((member) => member?.role === 'staff')
-          : []
-      })
-      .catch(() => {
-        staffList.value = []
-      })
-      .finally(() => {
-        isLoadingStaff.value = false
-      }),
-    api
-      .get('/admin/audit-logs')
-      .then((logsRes) => {
-        auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
-      })
-      .catch(() => {
-        auditLogs.value = []
-      })
-      .finally(() => {
-        isLoadingLogs.value = false
-      }),
-  ])
+    const logsRes = await api.get(`/admin/audit-logs?${params.toString()}`, {
+      skipDedup: true,
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    auditLogs.value = Array.isArray(logsRes.data?.logs) ? logsRes.data.logs : []
+    if (logsRes.data?.pagination) {
+      auditPagination.value = logsRes.data.pagination
+    }
+  } catch {
+    if (controller.signal.aborted) return
+    if (auditLogs.value.length === 0) auditLogs.value = []
+  } finally {
+    if (auditAbortController === controller) {
+      auditAbortController = null
+      isLoadingLogs.value = false
+    }
+  }
 }
 
-watch([isAuthenticated, isAdmin], () => {
-  fetchStaffAndLogs()
+function resetAuditFilters() {
+  auditSearch.value = ''
+  auditActionFilter.value = ''
+  auditRoleFilter.value = ''
+  auditStartDate.value = ''
+  auditEndDate.value = ''
+  fetchAuditLogs(1)
+}
+
+function scheduleAuditSearch() {
+  if (auditSearchTimer) clearTimeout(auditSearchTimer)
+  auditSearchTimer = setTimeout(() => {
+    fetchAuditLogs(1)
+  }, 300)
+}
+
+function scheduleTxSearch() {
+  if (txSearchTimer) clearTimeout(txSearchTimer)
+  txSearchTimer = setTimeout(() => {
+    fetchTransactions(1)
+  }, 300)
+}
+
+async function fetchAnnouncements() {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    announcementsList.value = []
+    return
+  }
+  if (annAbortController) annAbortController.abort()
+  const controller = new AbortController()
+  annAbortController = controller
+  isLoadingAnnouncements.value = announcementsList.value.length === 0
+  try {
+    const params = new URLSearchParams()
+    if (annTypeFilter.value) params.set('type', annTypeFilter.value)
+    if (annSearch.value.trim()) params.set('search', annSearch.value.trim())
+    const res = await api.get(`/admin/announcements?${params.toString()}`, {
+      skipDedup: true,
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    announcementsList.value = Array.isArray(res.data?.announcements) ? res.data.announcements : []
+  } catch {
+    if (controller.signal.aborted) return
+    if (announcementsList.value.length === 0) announcementsList.value = []
+  } finally {
+    if (annAbortController === controller) {
+      annAbortController = null
+      isLoadingAnnouncements.value = false
+    }
+  }
+}
+
+function scheduleAnnSearch() {
+  if (annSearchTimer) clearTimeout(annSearchTimer)
+  annSearchTimer = setTimeout(() => {
+    fetchAnnouncements()
+  }, 300)
+}
+
+function resetAnnouncementFilters() {
+  annTypeFilter.value = ''
+  annSearch.value = ''
+  fetchAnnouncements()
+}
+
+function openCreateAnnouncementModal() {
+  isEditingAnnouncement.value = false
+  editingAnnouncementId.value = null
+  annFormTitle.value = ''
+  annFormMessage.value = ''
+  annFormType.value = 'announcement'
+  annFormActive.value = true
+  announcementError.value = ''
+  isAnnouncementModalOpen.value = true
+}
+
+function openEditAnnouncementModal(item) {
+  isEditingAnnouncement.value = true
+  editingAnnouncementId.value = item.id
+  annFormTitle.value = item.title || ''
+  annFormMessage.value = item.message || ''
+  annFormType.value = item.type || 'announcement'
+  annFormActive.value = item.is_active !== false
+  announcementError.value = ''
+  isAnnouncementModalOpen.value = true
+}
+
+async function handleSaveAnnouncement() {
+  if (isSavingAnnouncement.value) return
+  if (!annFormTitle.value.trim() || !annFormMessage.value.trim()) {
+    announcementError.value = 'Title and message are required.'
+    return
+  }
+  announcementError.value = ''
+  isSavingAnnouncement.value = true
+  const payload = {
+    title: annFormTitle.value.trim(),
+    message: annFormMessage.value.trim(),
+    type: annFormType.value,
+    is_active: Boolean(annFormActive.value),
+  }
+  try {
+    if (isEditingAnnouncement.value && editingAnnouncementId.value) {
+      await api.put(`/admin/announcements/${editingAnnouncementId.value}`, payload)
+    } else {
+      await api.post('/admin/announcements', payload)
+    }
+    isAnnouncementModalOpen.value = false
+    await Promise.all([fetchAnnouncements(), fetchAuditLogs(1)])
+  } catch (err) {
+    announcementError.value = err?.message || 'Could not save announcement.'
+  } finally {
+    isSavingAnnouncement.value = false
+  }
+}
+
+function handleDeleteAnnouncement(item) {
+  confirmDialog.value = {
+    isOpen: true,
+    title: 'Delete Announcement',
+    message: `Delete "${item.title}"? Customers will no longer see it in notifications.`,
+    confirmLabel: 'Delete',
+    actionType: 'delete_announcement',
+    target: item,
+  }
+}
+
+async function fetchSupportTickets(page = 1) {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    supportTicketsList.value = []
+    return
+  }
+  if (ticketAbortController) ticketAbortController.abort()
+  const controller = new AbortController()
+  ticketAbortController = controller
+  isLoadingTickets.value = supportTicketsList.value.length === 0
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: '15',
+    })
+    if (ticketStatusFilter.value) params.set('status', ticketStatusFilter.value)
+    if (ticketCategoryFilter.value) params.set('category', ticketCategoryFilter.value)
+    if (ticketSearch.value.trim()) params.set('search', ticketSearch.value.trim())
+
+    const res = await api.get(`/admin/support/tickets?${params.toString()}`, {
+      skipDedup: true,
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    supportTicketsList.value = Array.isArray(res.data?.tickets) ? res.data.tickets : []
+    if (res.data?.pagination) {
+      ticketsPagination.value = res.data.pagination
+    }
+  } catch {
+    if (controller.signal.aborted) return
+    if (supportTicketsList.value.length === 0) supportTicketsList.value = []
+  } finally {
+    if (ticketAbortController === controller) {
+      ticketAbortController = null
+      isLoadingTickets.value = false
+    }
+  }
+}
+
+function scheduleTicketSearch() {
+  if (ticketSearchTimer) clearTimeout(ticketSearchTimer)
+  ticketSearchTimer = setTimeout(() => {
+    fetchSupportTickets(1)
+  }, 300)
+}
+
+function resetTicketFilters() {
+  ticketStatusFilter.value = ''
+  ticketCategoryFilter.value = ''
+  ticketSearch.value = ''
+  fetchSupportTickets(1)
+}
+
+function openTicketModal(ticket) {
+  selectedTicket.value = ticket
+  ticketReplyStatus.value = ticket.status === 'open' ? 'in_progress' : ticket.status
+  ticketAdminReply.value = ticket.admin_reply || ''
+  ticketModalError.value = ''
+  isTicketModalOpen.value = true
+}
+
+async function handleUpdateTicket() {
+  if (isUpdatingTicket.value || !selectedTicket.value) return
+  ticketModalError.value = ''
+  isUpdatingTicket.value = true
+  try {
+    await api.patch(`/admin/support/tickets/${selectedTicket.value.id}`, {
+      status: ticketReplyStatus.value,
+      admin_reply: ticketAdminReply.value.trim() || null,
+    })
+    isTicketModalOpen.value = false
+    await Promise.all([
+      fetchSupportTickets(ticketsPagination.value.current_page),
+      fetchAuditLogs(1),
+    ])
+  } catch (err) {
+    ticketModalError.value = err?.message || 'Failed to update support ticket.'
+  } finally {
+    isUpdatingTicket.value = false
+  }
+}
+
+async function fetchTransactions(page = 1) {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    transactionsList.value = []
+    return
+  }
+  if (txAbortController) txAbortController.abort()
+  const controller = new AbortController()
+  txAbortController = controller
+  isLoadingTransactions.value = transactionsList.value.length === 0
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: '15',
+    })
+    if (txSearch.value.trim()) params.set('search', txSearch.value.trim())
+    if (txStatusFilter.value) params.set('status', txStatusFilter.value)
+    if (txPaymentFilter.value) params.set('payment_method', txPaymentFilter.value)
+    if (txStartDate.value) params.set('start_date', txStartDate.value)
+    if (txEndDate.value) params.set('end_date', txEndDate.value)
+
+    const res = await api.get(`/admin/transactions?${params.toString()}`, {
+      skipDedup: true,
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    transactionsList.value = Array.isArray(res.data?.transactions) ? res.data.transactions : []
+    if (res.data?.pagination) {
+      txPagination.value = res.data.pagination
+    }
+  } catch {
+    if (controller.signal.aborted) return
+    if (transactionsList.value.length === 0) transactionsList.value = []
+  } finally {
+    if (txAbortController === controller) {
+      txAbortController = null
+      isLoadingTransactions.value = false
+    }
+  }
+}
+
+function resetTransactionFilters() {
+  txSearch.value = ''
+  txStatusFilter.value = ''
+  txPaymentFilter.value = ''
+  txStartDate.value = ''
+  txEndDate.value = ''
+  fetchTransactions(1)
+}
+
+async function fetchStaffList() {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    staffList.value = []
+    return
+  }
+  isLoadingStaff.value = staffList.value.length === 0
+  try {
+    const staffRes = await api.get('/admin/staff', { cacheTtlMs: 15000 })
+    staffList.value = Array.isArray(staffRes.data?.staff)
+      ? staffRes.data.staff.filter((member) => member?.role === 'staff')
+      : []
+  } catch {
+    if (staffList.value.length === 0) staffList.value = []
+  } finally {
+    isLoadingStaff.value = false
+  }
+}
+
+function loadActiveTabData() {
+  if (!isAuthenticated.value || !isAdmin.value) {
+    staffList.value = []
+    auditLogs.value = []
+    transactionsList.value = []
+    categoriesList.value = []
+    announcementsList.value = []
+    supportTicketsList.value = []
+    return
+  }
+
+  if (activeTab.value === 'menu') {
+    fetchCategories()
+  } else if (activeTab.value === 'staff') {
+    fetchStaffList()
+  } else if (activeTab.value === 'audit') {
+    if (auditSubTab.value === 'transactions') {
+      fetchTransactions(txPagination.value.current_page || 1)
+    } else {
+      fetchAuditLogs(auditPagination.value.current_page || 1)
+    }
+  } else if (activeTab.value === 'inbox') {
+    if (inboxSubTab.value === 'announcements') {
+      fetchAnnouncements()
+    } else {
+      fetchSupportTickets(ticketsPagination.value.current_page || 1)
+    }
+  }
+}
+
+watch([isAuthenticated, isAdmin, activeTab, auditSubTab, inboxSubTab], () => {
+  loadActiveTabData()
 })
 
 onMounted(() => {
-  fetchStaffAndLogs()
+  loadActiveTabData()
   fetchGcashQr()
 })
+
+function openCreateCategoryModal() {
+  isEditingCategory.value = false
+  editingCategoryId.value = null
+  categoryFormName.value = ''
+  categoryFormOrder.value = categoriesList.value.length + 1
+  categoryFormActive.value = true
+  categoryModalError.value = ''
+  isCategoryModalOpen.value = true
+}
+
+function openEditCategoryModal(cat) {
+  isEditingCategory.value = true
+  editingCategoryId.value = cat.id
+  categoryFormName.value = cat.name || ''
+  categoryFormOrder.value = Number(cat.display_order || 0)
+  categoryFormActive.value = cat.is_active !== false
+  categoryModalError.value = ''
+  isCategoryModalOpen.value = true
+}
+
+async function handleSaveCategory() {
+  if (isSavingCategory.value) return
+  if (!categoryFormName.value.trim()) {
+    categoryModalError.value = 'Category name is required.'
+    return
+  }
+
+  categoryModalError.value = ''
+  isSavingCategory.value = true
+  const payload = {
+    name: categoryFormName.value.trim(),
+    display_order: Number(categoryFormOrder.value || 0),
+    is_active: Boolean(categoryFormActive.value),
+  }
+
+  try {
+    if (isEditingCategory.value && editingCategoryId.value) {
+      await api.put(`/admin/categories/${editingCategoryId.value}`, payload)
+    } else {
+      await api.post('/admin/categories', payload)
+    }
+    isCategoryModalOpen.value = false
+    menuRefreshKey.value += 1
+    await Promise.all([fetchCategories(), fetchAuditLogs(1)])
+  } catch (err) {
+    categoryModalError.value = err.message || 'Could not save category.'
+  } finally {
+    isSavingCategory.value = false
+  }
+}
+
+function handleDeleteCategory(cat) {
+  categoryActionError.value = ''
+  confirmDialog.value = {
+    isOpen: true,
+    title: 'Delete Category',
+    message: `Delete category "${cat.name}"?`,
+    confirmLabel: 'Delete Category',
+    actionType: 'delete_category',
+    target: cat,
+  }
+}
+
+async function executeConfirmDialog() {
+  const { actionType, target } = confirmDialog.value
+  confirmDialog.value.isOpen = false
+  if (!target) return
+
+  if (actionType === 'delete_category') {
+    const prev = [...categoriesList.value]
+    categoriesList.value = categoriesList.value.filter((c) => c.id !== target.id)
+    try {
+      await api.delete(`/admin/categories/${target.id}`)
+      menuRefreshKey.value += 1
+      fetchCategories()
+    } catch (err) {
+      categoriesList.value = prev
+      categoryActionError.value = err.message || `Cannot delete category "${target.name}".`
+    }
+  } else if (actionType === 'delete_announcement') {
+    const prev = [...announcementsList.value]
+    announcementsList.value = announcementsList.value.filter((a) => a.id !== target.id)
+    try {
+      await api.delete(`/admin/announcements/${target.id}`)
+      fetchAnnouncements()
+    } catch {
+      announcementsList.value = prev
+    }
+  }
+}
 
 function openCreateStaffModal() {
   newStaffName.value = ''
@@ -162,6 +669,55 @@ function openCreateStaffModal() {
   newStaffPassword.value = ''
   staffModalError.value = ''
   isStaffModalOpen.value = true
+}
+
+function openEditStaffModal(staff) {
+  editingStaffId.value = staff.id
+  editStaffName.value = staff.name || ''
+  editStaffEmail.value = staff.email || ''
+  editStaffPhone.value = staff.phone_number || ''
+  editStaffPassword.value = ''
+  editStaffError.value = ''
+  isEditStaffModalOpen.value = true
+}
+
+async function handleUpdateStaff() {
+  if (isUpdatingStaff.value || !editingStaffId.value) return
+  if (!editStaffName.value.trim() || !editStaffEmail.value.trim()) {
+    editStaffError.value = 'Name and email address are required.'
+    return
+  }
+  if (editStaffPassword.value && editStaffPassword.value.length < 8) {
+    editStaffError.value = 'New password must be at least 8 characters.'
+    return
+  }
+
+  editStaffError.value = ''
+  isUpdatingStaff.value = true
+  const payload = {
+    name: editStaffName.value.trim(),
+    email: editStaffEmail.value.trim(),
+    phone_number: editStaffPhone.value.trim() || null,
+  }
+  if (editStaffPassword.value.trim()) {
+    payload.password = editStaffPassword.value.trim()
+  }
+
+  try {
+    const res = await api.put(`/admin/staff/${editingStaffId.value}`, payload)
+    const updated = res.data
+    if (updated?.id) {
+      staffList.value = staffList.value.map((member) =>
+        member.id === updated.id ? updated : member,
+      )
+    }
+    isEditStaffModalOpen.value = false
+    fetchAuditLogs(1)
+  } catch (err) {
+    editStaffError.value = err.message || 'Could not update staff account.'
+  } finally {
+    isUpdatingStaff.value = false
+  }
 }
 
 async function handleSaveStaff() {
@@ -274,9 +830,107 @@ async function toggleStaffStatus(staff) {
       <AdminSalesReport />
     </section>
 
-    <!-- Tab 2: Menu Management (T030) -->
+    <!-- Tab 2: Menu Management & Category CRUD -->
     <section v-else-if="activeTab === 'menu'">
-      <AdminMenuManager />
+      <div class="subtab-bar" role="tablist" aria-label="Menu management sections">
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: menuSubTab === 'items' }"
+          :aria-selected="menuSubTab === 'items'"
+          @click="menuSubTab = 'items'"
+        >
+          🍽️ Menu Items
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: menuSubTab === 'categories' }"
+          :aria-selected="menuSubTab === 'categories'"
+          @click="menuSubTab = 'categories'"
+        >
+          🏷️ Categories ({{ categoriesList.length }})
+        </button>
+      </div>
+
+      <AdminMenuManager v-if="menuSubTab === 'items'" :key="menuRefreshKey" />
+
+      <div v-else class="categories-panel">
+        <div class="section-top-bar">
+          <div>
+            <h2 class="section-title">Menu Categories</h2>
+            <p class="section-sub">
+              Organize food categories shown in the storefront & menu editor
+            </p>
+          </div>
+          <BaseButton variant="primary" size="md" @click="openCreateCategoryModal">
+            + Add Category
+          </BaseButton>
+        </div>
+
+        <p
+          v-if="categoryActionError"
+          class="modal-error-banner"
+          style="margin-bottom: 16px"
+          role="alert"
+        >
+          {{ categoryActionError }}
+        </p>
+
+        <div class="table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Category Name</th>
+                <th>Slug</th>
+                <th>Menu Items</th>
+                <th>Status</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="isLoadingCategories">
+                <td colspan="6" class="table-empty-cell">Loading categories...</td>
+              </tr>
+              <tr v-else-if="categoriesList.length === 0">
+                <td colspan="6" class="table-empty-cell">No categories found.</td>
+              </tr>
+              <tr v-else v-for="cat in categoriesList" :key="cat.id">
+                <td class="tabular-nums font-bold">#{{ cat.display_order }}</td>
+                <td class="font-bold">{{ cat.name }}</td>
+                <td class="font-mono text-muted">{{ cat.slug }}</td>
+                <td class="tabular-nums">{{ cat.menu_items_count ?? 0 }}</td>
+                <td>
+                  <BaseBadge :variant="cat.is_active ? 'ready' : 'neutral'">
+                    {{ cat.is_active ? 'Active' : 'Hidden' }}
+                  </BaseBadge>
+                </td>
+                <td class="text-right">
+                  <div class="row-actions-inline">
+                    <button
+                      type="button"
+                      class="action-link-btn"
+                      @click="openEditCategoryModal(cat)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="toggle-status-btn deactivate"
+                      @click="handleDeleteCategory(cat)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- Tab 3: Staff Management -->
@@ -297,6 +951,7 @@ async function toggleStaffStatus(staff) {
             <tr>
               <th>Name</th>
               <th>Email</th>
+              <th>Phone</th>
               <th>Role</th>
               <th>Status</th>
               <th class="text-right">Access Control</th>
@@ -309,17 +964,19 @@ async function toggleStaffStatus(staff) {
                 <td><div class="skel-line skel-w-lg shimmer"></div></td>
                 <td><div class="skel-line skel-w-sm shimmer"></div></td>
                 <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                <td><div class="skel-line skel-w-sm shimmer"></div></td>
                 <td class="text-right">
                   <div class="skel-line skel-w-sm skel-ml-auto shimmer"></div>
                 </td>
               </tr>
             </template>
             <tr v-else-if="staffList.length === 0">
-              <td colspan="5" class="table-empty-cell">No staff accounts found.</td>
+              <td colspan="6" class="table-empty-cell">No staff accounts found.</td>
             </tr>
             <tr v-else v-for="staff in staffList" :key="staff.id">
               <td class="font-bold">{{ staff.name }}</td>
               <td>{{ staff.email }}</td>
+              <td class="tabular-nums">{{ staff.phone_number || '—' }}</td>
               <td>
                 <span class="role-chip">{{ staff.role }}</span>
               </td>
@@ -329,14 +986,19 @@ async function toggleStaffStatus(staff) {
                 </BaseBadge>
               </td>
               <td class="text-right">
-                <button
-                  type="button"
-                  class="toggle-status-btn"
-                  :class="{ deactivate: staff.is_active }"
-                  @click="toggleStaffStatus(staff)"
-                >
-                  {{ staff.is_active ? 'Deactivate' : 'Activate' }}
-                </button>
+                <div class="row-actions-inline">
+                  <button type="button" class="action-link-btn" @click="openEditStaffModal(staff)">
+                    Edit / Reset PW
+                  </button>
+                  <button
+                    type="button"
+                    class="toggle-status-btn"
+                    :class="{ deactivate: staff.is_active }"
+                    @click="toggleStaffStatus(staff)"
+                  >
+                    {{ staff.is_active ? 'Deactivate' : 'Activate' }}
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -344,59 +1006,342 @@ async function toggleStaffStatus(staff) {
       </div>
     </section>
 
-    <!-- Tab 4: Audit Logs -->
+    <!-- Tab 4: Transaction Logs & System Audit Trail -->
     <section v-else-if="activeTab === 'audit'" class="audit-section">
-      <div class="section-top-bar">
-        <div>
-          <h2 class="section-title">Transaction & Operations Audit Trail</h2>
-          <p class="section-sub">
-            Immutable log of cashier actions, order voids, and inventory updates
-          </p>
+      <div class="subtab-bar" role="tablist" aria-label="Logs views">
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: auditSubTab === 'transactions' }"
+          :aria-selected="auditSubTab === 'transactions'"
+          @click="auditSubTab = 'transactions'"
+        >
+          💳 Order & Payment Transactions
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: auditSubTab === 'audit' }"
+          :aria-selected="auditSubTab === 'audit'"
+          @click="auditSubTab = 'audit'"
+        >
+          🛡️ System Audit Trail
+        </button>
+      </div>
+
+      <!-- Full Order & Payment Transaction Logs -->
+      <div v-if="auditSubTab === 'transactions'">
+        <div class="section-top-bar">
+          <div>
+            <h2 class="section-title">User ↔ Staff Transaction Logs</h2>
+            <p class="section-sub">
+              Complete record of orders, GCash reference numbers, counter cash sukli, and staff
+              verifications
+            </p>
+          </div>
+        </div>
+
+        <form class="filter-toolbar" @submit.prevent="fetchTransactions(1)">
+          <input
+            v-model="txSearch"
+            type="search"
+            class="form-input filter-search"
+            placeholder="Search queue #, customer, UUID, or GCash ref #..."
+            aria-label="Search transactions"
+            @input="scheduleTxSearch"
+          />
+          <select
+            v-model="txStatusFilter"
+            class="form-input filter-select"
+            aria-label="Filter order status"
+            @change="fetchTransactions(1)"
+          >
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="preparing">Preparing</option>
+            <option value="ready">Ready</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <select
+            v-model="txPaymentFilter"
+            class="form-input filter-select"
+            aria-label="Filter payment method"
+            @change="fetchTransactions(1)"
+          >
+            <option value="">All Payments</option>
+            <option value="gcash">GCash</option>
+            <option value="counter_cash">Counter Cash</option>
+          </select>
+          <input
+            v-model="txStartDate"
+            type="date"
+            class="form-input filter-date"
+            aria-label="Start date"
+            @change="fetchTransactions(1)"
+          />
+          <input
+            v-model="txEndDate"
+            type="date"
+            class="form-input filter-date"
+            aria-label="End date"
+            @change="fetchTransactions(1)"
+          />
+          <BaseButton type="submit" variant="primary" size="sm">Filter</BaseButton>
+          <BaseButton type="button" variant="ghost" size="sm" @click="resetTransactionFilters"
+            >Reset</BaseButton
+          >
+        </form>
+
+        <div class="table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Queue #</th>
+                <th>Date / Time</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Payment & Ref / Sukli</th>
+                <th>Status</th>
+                <th>Verified By</th>
+                <th class="text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="isLoadingTransactions">
+                <td colspan="8" class="table-empty-cell">Loading transaction logs...</td>
+              </tr>
+              <tr v-else-if="transactionsList.length === 0">
+                <td colspan="8" class="table-empty-cell">No transactions matched your filters.</td>
+              </tr>
+              <tr v-else v-for="tx in transactionsList" :key="tx.order_id">
+                <td class="font-bold tabular-nums">{{ tx.queue_number }}</td>
+                <td class="tabular-nums text-muted" style="font-size: 12px">{{ tx.created_at }}</td>
+                <td>
+                  <div class="font-bold">{{ tx.customer_name }}</div>
+                  <div class="text-muted" style="font-size: 11px">{{ tx.customer_type }}</div>
+                </td>
+                <td class="details-cell">{{ tx.items_summary }}</td>
+                <td class="details-cell">
+                  <div class="font-bold">
+                    {{ tx.payment_method === 'gcash' ? 'GCash' : 'Counter Cash' }}
+                    <span class="pay-chip" :class="tx.payment_status"
+                      >({{ tx.payment_status }})</span
+                    >
+                  </div>
+                  <div v-if="tx.reference_number" style="font-size: 12px">
+                    Ref: {{ tx.reference_number }}
+                  </div>
+                  <div v-else-if="tx.cash_received !== null" style="font-size: 12px">
+                    Cash: ₱{{ Number(tx.cash_received).toFixed(2) }} · Change: ₱{{
+                      Number(tx.change_amount || 0).toFixed(2)
+                    }}
+                  </div>
+                </td>
+                <td>
+                  <BaseBadge
+                    :variant="
+                      tx.status === 'completed' || tx.status === 'ready'
+                        ? 'ready'
+                        : tx.status === 'cancelled'
+                          ? 'neutral'
+                          : 'pending'
+                    "
+                  >
+                    {{ tx.status }}
+                  </BaseBadge>
+                  <div
+                    v-if="tx.cancellation_reason"
+                    class="text-muted"
+                    style="font-size: 11px; margin-top: 4px"
+                  >
+                    Reason: {{ tx.cancellation_reason }}
+                  </div>
+                </td>
+                <td class="details-cell">{{ tx.verified_by || '—' }}</td>
+                <td class="text-right font-bold tabular-nums">
+                  ₱{{ Number(tx.total_amount).toFixed(2) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="txPagination.last_page > 1" class="admin-pagination">
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="txPagination.current_page <= 1 || isLoadingTransactions"
+            @click="fetchTransactions(txPagination.current_page - 1)"
+          >
+            ← Prev
+          </BaseButton>
+          <span class="pagination-info tabular-nums">
+            Page {{ txPagination.current_page }} of {{ txPagination.last_page }} ({{
+              txPagination.total
+            }}
+            records)
+          </span>
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="txPagination.current_page >= txPagination.last_page || isLoadingTransactions"
+            @click="fetchTransactions(txPagination.current_page + 1)"
+          >
+            Next →
+          </BaseButton>
         </div>
       </div>
 
-      <div class="table-container">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Timestamp</th>
-              <th>Action</th>
-              <th>Staff User</th>
-              <th>Target Entity</th>
-              <th>Audit Log Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-if="isLoadingLogs">
-              <tr v-for="n in 4" :key="'log-skel-' + n">
-                <td><div class="skel-line skel-w-md shimmer"></div></td>
-                <td><div class="skel-line skel-w-sm shimmer"></div></td>
-                <td><div class="skel-line skel-w-md shimmer"></div></td>
-                <td><div class="skel-line skel-w-sm shimmer"></div></td>
-                <td><div class="skel-line skel-w-xl shimmer"></div></td>
+      <!-- Immutable System Audit Trail -->
+      <div v-else>
+        <div class="section-top-bar">
+          <div>
+            <h2 class="section-title">System Audit Trail</h2>
+            <p class="section-sub">
+              Immutable log of cashier actions, order edits, category changes, and staff updates
+            </p>
+          </div>
+        </div>
+
+        <form class="filter-toolbar" @submit.prevent="fetchAuditLogs(1)">
+          <input
+            v-model="auditSearch"
+            type="search"
+            class="form-input filter-search"
+            placeholder="Search action, actor name, entity, or details..."
+            aria-label="Search audit logs"
+            @input="scheduleAuditSearch"
+          />
+          <select
+            v-model="auditActionFilter"
+            class="form-input filter-select"
+            aria-label="Filter audit action"
+            @change="fetchAuditLogs(1)"
+          >
+            <option value="">All Actions</option>
+            <option value="place_order">place_order</option>
+            <option value="verify_payment">verify_payment</option>
+            <option value="update_order_status">update_order_status</option>
+            <option value="edit_order_items">edit_order_items</option>
+            <option value="cancel_order">cancel_order</option>
+            <option value="create_menu_item">create_menu_item</option>
+            <option value="update_menu_item">update_menu_item</option>
+            <option value="create_category">create_category</option>
+            <option value="update_category">update_category</option>
+            <option value="delete_category">delete_category</option>
+            <option value="create_staff_account">create_staff_account</option>
+            <option value="update_staff_account">update_staff_account</option>
+            <option value="reset_staff_password">reset_staff_password</option>
+            <option value="toggle_staff_active">toggle_staff_active</option>
+            <option value="create_announcement">create_announcement</option>
+            <option value="update_announcement">update_announcement</option>
+            <option value="delete_announcement">delete_announcement</option>
+            <option value="create_support_ticket">create_support_ticket</option>
+            <option value="update_support_ticket">update_support_ticket</option>
+          </select>
+          <select
+            v-model="auditRoleFilter"
+            class="form-input filter-select"
+            aria-label="Filter actor role"
+            @change="fetchAuditLogs(1)"
+          >
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="staff">Staff</option>
+            <option value="customer">Customer</option>
+            <option value="system">System / Guest</option>
+          </select>
+          <input
+            v-model="auditStartDate"
+            type="date"
+            class="form-input filter-date"
+            aria-label="Audit start date"
+            @change="fetchAuditLogs(1)"
+          />
+          <input
+            v-model="auditEndDate"
+            type="date"
+            class="form-input filter-date"
+            aria-label="Audit end date"
+            @change="fetchAuditLogs(1)"
+          />
+          <BaseButton type="submit" variant="primary" size="sm">Filter</BaseButton>
+          <BaseButton type="button" variant="ghost" size="sm" @click="resetAuditFilters"
+            >Reset</BaseButton
+          >
+        </form>
+
+        <div class="table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Action</th>
+                <th>Actor</th>
+                <th>Target Entity</th>
+                <th>Audit Log Details</th>
               </tr>
-            </template>
-            <tr v-else-if="auditLogs.length === 0">
-              <td colspan="5" class="table-empty-cell">No audit logs recorded yet.</td>
-            </tr>
-            <tr v-else v-for="log in auditLogs" :key="log.id">
-              <td class="tabular-nums font-mono text-muted">{{ log.created_at }}</td>
-              <td>
-                <span class="action-tag" :class="log.action">{{ log.action }}</span>
-              </td>
-              <td class="font-bold">{{ log.user_name }}</td>
-              <td>
-                {{
-                  log.entity_id !== null && log.entity_id !== undefined
-                    ? `#${log.entity_id}`
-                    : 'Bulk'
-                }}
-                ({{ log.entity_type }})
-              </td>
-              <td class="details-cell">{{ log.details }}</td>
-            </tr>
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              <template v-if="isLoadingLogs">
+                <tr v-for="n in 4" :key="'log-skel-' + n">
+                  <td><div class="skel-line skel-w-md shimmer"></div></td>
+                  <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                  <td><div class="skel-line skel-w-md shimmer"></div></td>
+                  <td><div class="skel-line skel-w-sm shimmer"></div></td>
+                  <td><div class="skel-line skel-w-xl shimmer"></div></td>
+                </tr>
+              </template>
+              <tr v-else-if="auditLogs.length === 0">
+                <td colspan="5" class="table-empty-cell">No audit logs recorded yet.</td>
+              </tr>
+              <tr v-else v-for="log in auditLogs" :key="log.id">
+                <td class="tabular-nums font-mono text-muted">{{ log.created_at }}</td>
+                <td>
+                  <span class="action-tag" :class="log.action">{{ log.action }}</span>
+                </td>
+                <td class="font-bold">{{ log.user_name }}</td>
+                <td>
+                  {{
+                    log.entity_id !== null && log.entity_id !== undefined
+                      ? `#${log.entity_id}`
+                      : 'Bulk'
+                  }}
+                  ({{ log.entity_type }})
+                </td>
+                <td class="details-cell">{{ log.details }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="auditPagination.last_page > 1" class="admin-pagination">
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="auditPagination.current_page <= 1 || isLoadingLogs"
+            @click="fetchAuditLogs(auditPagination.current_page - 1)"
+          >
+            ← Prev
+          </BaseButton>
+          <span class="pagination-info tabular-nums">
+            Page {{ auditPagination.current_page }} of {{ auditPagination.last_page }} ({{
+              auditPagination.total
+            }}
+            logs)
+          </span>
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="auditPagination.current_page >= auditPagination.last_page || isLoadingLogs"
+            @click="fetchAuditLogs(auditPagination.current_page + 1)"
+          >
+            Next →
+          </BaseButton>
+        </div>
       </div>
     </section>
 
@@ -404,6 +1349,372 @@ async function toggleStaffStatus(staff) {
     <section v-else-if="activeTab === 'reviews'">
       <AdminReviews />
     </section>
+
+    <!-- Tab 6: Announcements, Promotions & Help/Support Inbox -->
+    <section v-else-if="activeTab === 'inbox'" class="inbox-section">
+      <div class="subtab-bar" role="tablist" aria-label="Support and promotions tabs">
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: inboxSubTab === 'announcements' }"
+          @click="inboxSubTab = 'announcements'"
+        >
+          📢 Promotions &amp; Announcements ({{ announcementsList.length }})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="subtab-btn"
+          :class="{ active: inboxSubTab === 'tickets' }"
+          @click="inboxSubTab = 'tickets'"
+        >
+          🆘 Support Requests ({{ ticketsPagination.total }})
+        </button>
+      </div>
+
+      <!-- Announcements & Promotions Manager -->
+      <div v-if="inboxSubTab === 'announcements'">
+        <div class="section-top-bar">
+          <div>
+            <h2 class="section-title">Promotions &amp; Announcements</h2>
+            <p class="section-sub">
+              Broadcast canteen promos and news to users who have Promotions &amp; Announcements
+              enabled
+            </p>
+          </div>
+          <BaseButton variant="primary" size="md" @click="openCreateAnnouncementModal">
+            + Post Announcement / Promo
+          </BaseButton>
+        </div>
+
+        <form class="filter-toolbar" @submit.prevent="fetchAnnouncements">
+          <input
+            v-model="annSearch"
+            type="search"
+            class="form-input filter-search"
+            placeholder="Search announcement title or message..."
+            aria-label="Search announcements"
+            @input="scheduleAnnSearch"
+          />
+          <select
+            v-model="annTypeFilter"
+            class="form-input filter-select"
+            aria-label="Filter announcement type"
+            @change="fetchAnnouncements"
+          >
+            <option value="">All Types</option>
+            <option value="promotion">Promotion</option>
+            <option value="announcement">Announcement</option>
+          </select>
+          <BaseButton type="submit" variant="primary" size="sm">Filter</BaseButton>
+          <BaseButton type="button" variant="ghost" size="sm" @click="resetAnnouncementFilters">
+            Reset
+          </BaseButton>
+        </form>
+
+        <div class="table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Title &amp; Message</th>
+                <th>Status</th>
+                <th>Posted</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="isLoadingAnnouncements">
+                <td colspan="5" class="table-empty-cell">Loading announcements...</td>
+              </tr>
+              <tr v-else-if="announcementsList.length === 0">
+                <td colspan="5" class="table-empty-cell">No announcements found.</td>
+              </tr>
+              <tr v-else v-for="ann in announcementsList" :key="ann.id">
+                <td>
+                  <BaseBadge :variant="ann.type === 'promotion' ? 'preparing' : 'pending'">
+                    {{ ann.type }}
+                  </BaseBadge>
+                </td>
+                <td>
+                  <div class="font-bold">{{ ann.title }}</div>
+                  <div class="details-cell">{{ ann.message }}</div>
+                </td>
+                <td>
+                  <BaseBadge :variant="ann.is_active ? 'ready' : 'neutral'">
+                    {{ ann.is_active ? 'Active' : 'Hidden' }}
+                  </BaseBadge>
+                </td>
+                <td class="text-muted" style="font-size: 12px">{{ ann.created_at }}</td>
+                <td class="text-right">
+                  <div class="row-actions-inline">
+                    <button
+                      type="button"
+                      class="action-link-btn"
+                      @click="openEditAnnouncementModal(ann)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="toggle-status-btn deactivate"
+                      @click="handleDeleteAnnouncement(ann)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Support Tickets Inbox -->
+      <div v-else>
+        <div class="section-top-bar">
+          <div>
+            <h2 class="section-title">Help &amp; Support Inbox</h2>
+            <p class="section-sub">Review and reply to support requests across all user roles</p>
+          </div>
+        </div>
+
+        <form class="filter-toolbar" @submit.prevent="fetchSupportTickets(1)">
+          <input
+            v-model="ticketSearch"
+            type="search"
+            class="form-input filter-search"
+            placeholder="Search subject, message, or sender..."
+            aria-label="Search support tickets"
+            @input="scheduleTicketSearch"
+          />
+          <select
+            v-model="ticketStatusFilter"
+            class="form-input filter-select"
+            aria-label="Filter ticket status"
+            @change="fetchSupportTickets(1)"
+          >
+            <option value="">All Statuses</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <select
+            v-model="ticketCategoryFilter"
+            class="form-input filter-select"
+            aria-label="Filter ticket category"
+            @change="fetchSupportTickets(1)"
+          >
+            <option value="">All Categories</option>
+            <option value="order_issue">Order Issue</option>
+            <option value="payment">Payment</option>
+            <option value="menu">Menu</option>
+            <option value="account">Account</option>
+            <option value="general">General</option>
+          </select>
+          <BaseButton type="submit" variant="primary" size="sm">Filter</BaseButton>
+          <BaseButton type="button" variant="ghost" size="sm" @click="resetTicketFilters">
+            Reset
+          </BaseButton>
+        </form>
+
+        <div class="table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Sender</th>
+                <th>Topic</th>
+                <th>Subject &amp; Message</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="isLoadingTickets">
+                <td colspan="6" class="table-empty-cell">Loading support requests...</td>
+              </tr>
+              <tr v-else-if="supportTicketsList.length === 0">
+                <td colspan="6" class="table-empty-cell">
+                  No support requests matched your filters.
+                </td>
+              </tr>
+              <tr v-else v-for="t in supportTicketsList" :key="t.id">
+                <td>
+                  <div class="font-bold">{{ t.sender_name }}</div>
+                  <div class="text-muted" style="font-size: 11px">
+                    {{ t.sender_role }} • {{ t.sender_email }}
+                  </div>
+                </td>
+                <td style="text-transform: capitalize">{{ t.category.replace('_', ' ') }}</td>
+                <td>
+                  <div class="font-bold">{{ t.subject }}</div>
+                  <div class="details-cell">{{ t.message }}</div>
+                  <div v-if="t.admin_reply" class="details-cell" style="margin-top: 4px">
+                    <strong>Reply:</strong> {{ t.admin_reply }}
+                  </div>
+                </td>
+                <td>
+                  <BaseBadge
+                    :variant="
+                      t.status === 'resolved'
+                        ? 'ready'
+                        : t.status === 'in_progress'
+                          ? 'preparing'
+                          : 'pending'
+                    "
+                  >
+                    {{ t.status.replace('_', ' ') }}
+                  </BaseBadge>
+                </td>
+                <td class="text-muted" style="font-size: 12px">{{ t.created_at }}</td>
+                <td class="text-right">
+                  <button type="button" class="action-link-btn" @click="openTicketModal(t)">
+                    Reply / Update
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="ticketsPagination.last_page > 1" class="admin-pagination">
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="ticketsPagination.current_page <= 1 || isLoadingTickets"
+            @click="fetchSupportTickets(ticketsPagination.current_page - 1)"
+          >
+            ← Prev
+          </BaseButton>
+          <span class="pagination-info tabular-nums">
+            Page {{ ticketsPagination.current_page }} of {{ ticketsPagination.last_page }}
+          </span>
+          <BaseButton
+            variant="outline"
+            size="sm"
+            :disabled="
+              ticketsPagination.current_page >= ticketsPagination.last_page || isLoadingTickets
+            "
+            @click="fetchSupportTickets(ticketsPagination.current_page + 1)"
+          >
+            Next →
+          </BaseButton>
+        </div>
+      </div>
+    </section>
+
+    <!-- Announcement / Promotion Modal -->
+    <BaseModal
+      :is-open="isAnnouncementModalOpen"
+      :title="
+        isEditingAnnouncement ? 'Edit Announcement / Promotion' : 'Post Announcement / Promotion'
+      "
+      max-width="500px"
+      @close="isAnnouncementModalOpen = false"
+    >
+      <form class="staff-form" @submit.prevent="handleSaveAnnouncement">
+        <p v-if="announcementError" class="modal-error-banner" role="alert">
+          {{ announcementError }}
+        </p>
+        <div class="form-group">
+          <label for="annTypeInput" class="form-label">Type *</label>
+          <select id="annTypeInput" v-model="annFormType" class="form-input">
+            <option value="announcement">Announcement</option>
+            <option value="promotion">Promotion</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="annTitleInput" class="form-label">Title *</label>
+          <input
+            id="annTitleInput"
+            v-model="annFormTitle"
+            type="text"
+            class="form-input"
+            placeholder="e.g., Afternoon Merienda Combo Promo"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="annMsgInput" class="form-label">Message *</label>
+          <textarea
+            id="annMsgInput"
+            v-model="annFormMessage"
+            rows="4"
+            class="form-input"
+            placeholder="Write the message shown in customers' notification bell panel..."
+            required
+          ></textarea>
+        </div>
+        <label class="checkbox-inline">
+          <input v-model="annFormActive" type="checkbox" />
+          <span>Active (visible in user notifications)</span>
+        </label>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="isAnnouncementModalOpen = false">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="isSavingAnnouncement"
+          @click="handleSaveAnnouncement"
+        >
+          {{ isSavingAnnouncement ? 'Saving...' : 'Save Announcement' }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <!-- Support Ticket Reply Modal -->
+    <BaseModal
+      :is-open="isTicketModalOpen"
+      title="Respond to Support Request"
+      max-width="500px"
+      @close="isTicketModalOpen = false"
+    >
+      <form v-if="selectedTicket" class="staff-form" @submit.prevent="handleUpdateTicket">
+        <p v-if="ticketModalError" class="modal-error-banner" role="alert">
+          {{ ticketModalError }}
+        </p>
+        <div class="ticket-summary-box">
+          <strong>{{ selectedTicket.subject }}</strong>
+          <p>{{ selectedTicket.message }}</p>
+        </div>
+        <div class="form-group">
+          <label for="ticketStatusInput" class="form-label">Status</label>
+          <select id="ticketStatusInput" v-model="ticketReplyStatus" class="form-input">
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="ticketReplyInput" class="form-label">Admin Reply</label>
+          <textarea
+            id="ticketReplyInput"
+            v-model="ticketAdminReply"
+            rows="4"
+            class="form-input"
+            placeholder="Write an update or resolution for the user..."
+          ></textarea>
+        </div>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="isTicketModalOpen = false">Cancel</BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="isUpdatingTicket"
+          @click="handleUpdateTicket"
+        >
+          {{ isUpdatingTicket ? 'Saving...' : 'Save Response' }}
+        </BaseButton>
+      </template>
+    </BaseModal>
 
     <!-- Add Staff Modal -->
     <BaseModal
@@ -461,6 +1772,128 @@ async function toggleStaffStatus(staff) {
       </template>
     </BaseModal>
 
+    <!-- Edit Staff / Reset Password Modal -->
+    <BaseModal
+      :is-open="isEditStaffModalOpen"
+      title="Edit Staff Account & Password"
+      max-width="480px"
+      @close="isEditStaffModalOpen = false"
+    >
+      <form class="staff-form" @submit.prevent="handleUpdateStaff">
+        <p v-if="editStaffError" class="modal-error-banner" role="alert">{{ editStaffError }}</p>
+        <div class="form-group">
+          <label for="editStaffName" class="form-label">Full Name *</label>
+          <input
+            id="editStaffName"
+            v-model="editStaffName"
+            type="text"
+            class="form-input"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="editStaffEmail" class="form-label">Email Address *</label>
+          <input
+            id="editStaffEmail"
+            v-model="editStaffEmail"
+            type="email"
+            class="form-input"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="editStaffPhone" class="form-label">Phone Number</label>
+          <input
+            id="editStaffPhone"
+            v-model="editStaffPhone"
+            type="tel"
+            class="form-input"
+            placeholder="e.g., 0917-123-4567"
+          />
+        </div>
+        <div class="form-group">
+          <label for="editStaffPassword" class="form-label">Reset Password (Optional)</label>
+          <input
+            id="editStaffPassword"
+            v-model="editStaffPassword"
+            type="password"
+            class="form-input"
+            placeholder="Leave blank to keep current password (min 8 chars)"
+          />
+        </div>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="isEditStaffModalOpen = false">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="isUpdatingStaff"
+          @click="handleUpdateStaff"
+        >
+          {{ isUpdatingStaff ? 'Saving...' : 'Save Changes' }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <!-- Create / Edit Category Modal -->
+    <BaseModal
+      :is-open="isCategoryModalOpen"
+      :title="isEditingCategory ? 'Edit Category' : 'Add Category'"
+      max-width="440px"
+      @close="isCategoryModalOpen = false"
+    >
+      <form class="staff-form" @submit.prevent="handleSaveCategory">
+        <p v-if="categoryModalError" class="modal-error-banner" role="alert">
+          {{ categoryModalError }}
+        </p>
+        <div class="form-group">
+          <label for="categoryNameInput" class="form-label">Category Name *</label>
+          <input
+            id="categoryNameInput"
+            v-model="categoryFormName"
+            type="text"
+            class="form-input"
+            placeholder="e.g., Desserts"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="categoryOrderInput" class="form-label">Display Order</label>
+          <input
+            id="categoryOrderInput"
+            v-model.number="categoryFormOrder"
+            type="number"
+            min="0"
+            max="999"
+            class="form-input"
+          />
+        </div>
+        <label class="checkbox-inline">
+          <input v-model="categoryFormActive" type="checkbox" />
+          <span>Active in menu storefront</span>
+        </label>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="isCategoryModalOpen = false">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          size="md"
+          :disabled="isSavingCategory"
+          @click="handleSaveCategory"
+        >
+          {{
+            isSavingCategory ? 'Saving...' : isEditingCategory ? 'Save Category' : 'Create Category'
+          }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
     <!-- GCash QR Code Upload Modal -->
     <BaseModal
       :is-open="isQrModalOpen"
@@ -513,6 +1946,17 @@ async function toggleStaffStatus(staff) {
         </BaseButton>
       </template>
     </BaseModal>
+
+    <!-- Non-blocking AJAX Delete Confirmation Modal -->
+    <ConfirmModal
+      :is-open="confirmDialog.isOpen"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :confirm-label="confirmDialog.confirmLabel"
+      confirm-variant="danger"
+      @confirm="executeConfirmDialog"
+      @cancel="confirmDialog.isOpen = false"
+    />
   </div>
 </template>
 
@@ -592,7 +2036,7 @@ async function toggleStaffStatus(staff) {
 }
 
 .admin-table tr:hover td {
-  background-color: #faf8f5;
+  background-color: var(--color-bg-subtle);
 }
 
 .font-bold {
@@ -799,5 +2243,123 @@ async function toggleStaffStatus(staff) {
   color: #166534;
   font-size: 13px;
   font-weight: 600;
+}
+
+.subtab-bar {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  background-color: var(--color-bg-subtle);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.subtab-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.subtab-btn.active {
+  background-color: var(--color-bg-surface);
+  color: var(--color-primary-base);
+  box-shadow: var(--shadow-subtle);
+}
+
+.row-actions-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-link-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-default);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-primary-base);
+}
+
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.filter-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.filter-select,
+.filter-date {
+  min-width: 140px;
+}
+
+.pay-chip {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.pay-chip.verified {
+  color: var(--status-ready-accent);
+}
+
+.pay-chip.pending {
+  color: var(--status-pending-text);
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.pagination-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ticket-summary-box {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.ticket-summary-box strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-text-primary);
+}
+
+.ticket-summary-box p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 </style>

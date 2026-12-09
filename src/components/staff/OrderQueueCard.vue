@@ -10,7 +10,32 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['advance-status', 'view-proof', 'void-order'])
+const emit = defineEmits([
+  'advance-status',
+  'view-proof',
+  'verify-payment',
+  'collect-cash',
+  'edit-order',
+  'cancel-order',
+  'void-order',
+])
+
+const isGcash = computed(() => props.order.payment?.method === 'gcash')
+
+const hasCashDetails = computed(
+  () =>
+    !isGcash.value &&
+    props.order.payment?.status === 'verified' &&
+    props.order.payment?.cash_received !== null &&
+    props.order.payment?.cash_received !== undefined,
+)
+
+function formatMoney(amount) {
+  return Number(amount || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
 
 const isHoldExpired = computed(
   () =>
@@ -37,7 +62,11 @@ const formattedOrderTime = computed(() => {
 
 function handleNextStep() {
   if (props.order.status === 'pending') {
-    emit('advance-status', { orderUuid: props.order.order_uuid, nextStatus: 'preparing' })
+    if (isGcash.value) {
+      emit('verify-payment', props.order.order_uuid)
+    } else {
+      emit('collect-cash', props.order)
+    }
   } else if (props.order.status === 'preparing') {
     emit('advance-status', { orderUuid: props.order.order_uuid, nextStatus: 'ready' })
   } else if (props.order.status === 'ready') {
@@ -94,10 +123,21 @@ function handleVoidExpired() {
 
     <!-- Payment Status Meta -->
     <div class="payment-meta-tag">
-      <span v-if="order.payment?.method === 'gcash'" class="payment-method-chip gcash">
-        📱 GCash: {{ order.payment.status === 'verified' ? 'Verified' : 'Unverified' }}
+      <span v-if="isGcash" class="payment-method-chip gcash">
+        📱 GCash: {{ order.payment?.status === 'verified' ? 'Verified' : 'Unverified' }}
       </span>
-      <span v-else class="payment-method-chip cash"> 💵 Cash at Counter </span>
+      <span
+        v-else-if="order.payment?.status === 'verified'"
+        class="payment-method-chip cash-verified tabular-nums"
+      >
+        💵 Cash: Verified
+        <template v-if="hasCashDetails">
+          • Paid ₱{{ formatMoney(order.payment.cash_received) }} • Sukli ₱{{
+            formatMoney(order.payment.change_amount ?? 0)
+          }}
+        </template>
+      </span>
+      <span v-else class="payment-method-chip cash">💵 Cash at Counter • Unverified</span>
     </div>
 
     <!-- Operational Touch Actions (>= 48px height) -->
@@ -106,7 +146,7 @@ function handleVoidExpired() {
       <template v-if="order.status === 'pending'">
         <div class="primary-actions-row">
           <BaseButton
-            v-if="order.payment?.method === 'gcash'"
+            v-if="isGcash"
             variant="outline"
             size="md"
             class="touch-target-staff"
@@ -120,7 +160,7 @@ function handleVoidExpired() {
             class="touch-target-staff flex-1"
             @click="handleNextStep"
           >
-            Confirm & Cook →
+            {{ isGcash ? 'Confirm & Cook →' : 'Collect Cash & Cook →' }}
           </BaseButton>
         </div>
 
@@ -161,6 +201,26 @@ function handleVoidExpired() {
           🎉 Complete Handover
         </BaseButton>
       </template>
+
+      <!-- Secondary Management Actions: Edit Items & Cancel with Reason -->
+      <div class="secondary-actions-row">
+        <BaseButton
+          variant="outline"
+          size="sm"
+          class="touch-target-staff flex-1"
+          @click="$emit('edit-order', order)"
+        >
+          ✏️ Edit Items
+        </BaseButton>
+        <BaseButton
+          variant="outline"
+          size="sm"
+          class="touch-target-staff cancel-outline-btn"
+          @click="$emit('cancel-order', order)"
+        >
+          Cancel
+        </BaseButton>
+      </div>
     </div>
   </article>
 </template>
@@ -296,6 +356,11 @@ function handleVoidExpired() {
   color: var(--color-text-secondary);
 }
 
+.payment-method-chip.cash-verified {
+  background-color: var(--status-ready-bg);
+  color: var(--status-ready-text);
+}
+
 .card-actions {
   display: flex;
   flex-direction: column;
@@ -307,6 +372,23 @@ function handleVoidExpired() {
   display: flex;
   gap: var(--space-2);
   width: 100%;
+}
+
+.secondary-actions-row {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.cancel-outline-btn {
+  color: var(--status-danger-accent);
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cancel-outline-btn:hover {
+    background-color: var(--status-danger-bg);
+  }
 }
 
 .flex-1 {

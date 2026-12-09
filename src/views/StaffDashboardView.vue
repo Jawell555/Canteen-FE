@@ -4,6 +4,9 @@ import { useRoute } from 'vue-router'
 import BaseAlert from '../components/common/BaseAlert.vue'
 import OrderQueueCard from '../components/staff/OrderQueueCard.vue'
 import PaymentProofModal from '../components/staff/PaymentProofModal.vue'
+import CashPaymentModal from '../components/staff/CashPaymentModal.vue'
+import CancelOrderModal from '../components/staff/CancelOrderModal.vue'
+import EditOrderItemsModal from '../components/staff/EditOrderItemsModal.vue'
 import ConfirmModal from '../components/common/ConfirmModal.vue'
 import AdminMenuManager from '../components/admin/AdminMenuManager.vue'
 import { useStaffQueue } from '../composables/useStaffQueue'
@@ -28,6 +31,7 @@ const {
   confirmPayment,
   rejectPayment,
   cancelOrder,
+  updateOrderItems,
   toggleSoldOut,
   startPolling,
   stopPolling,
@@ -35,8 +39,43 @@ const {
 
 const selectedProofOrder = ref(null)
 const isProofModalOpen = ref(false)
+const selectedCashOrder = ref(null)
+const isCashModalOpen = ref(false)
+const isSubmittingCash = ref(false)
+const cashModalError = ref('')
+const selectedCancelOrder = ref(null)
+const isCancelModalOpen = ref(false)
+const isSubmittingCancel = ref(false)
+const cancelModalError = ref('')
+const selectedEditOrder = ref(null)
+const isEditModalOpen = ref(false)
+const isSubmittingEdit = ref(false)
+const editModalError = ref('')
 const pendingVoidOrder = ref(null)
 const isVoidingOrder = ref(false)
+
+const statusFilter = ref('all')
+const searchQuery = ref('')
+
+function matchesOrderSearch(order) {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return true
+  const queueNo = String(order.queue_number || '').toLowerCase()
+  const customer = String(order.customer_name || '').toLowerCase()
+  const uuid = String(order.order_uuid || '').toLowerCase()
+  return queueNo.includes(q) || customer.includes(q) || uuid.includes(q)
+}
+
+const filteredPendingOrders = computed(() => pendingOrders.value.filter(matchesOrderSearch))
+const filteredPreparingOrders = computed(() => preparingOrders.value.filter(matchesOrderSearch))
+const filteredReadyOrders = computed(() => readyOrders.value.filter(matchesOrderSearch))
+
+const totalFilteredCount = computed(
+  () =>
+    filteredPendingOrders.value.length +
+    filteredPreparingOrders.value.length +
+    filteredReadyOrders.value.length,
+)
 
 function handleViewProof(order) {
   selectedProofOrder.value = order
@@ -46,6 +85,96 @@ function handleViewProof(order) {
 function handleCloseProofModal() {
   isProofModalOpen.value = false
   selectedProofOrder.value = null
+}
+
+function handleOpenCashModal(order) {
+  selectedCashOrder.value = order
+  cashModalError.value = ''
+  isCashModalOpen.value = true
+}
+
+function handleCloseCashModal() {
+  if (isSubmittingCash.value) return
+  isCashModalOpen.value = false
+  selectedCashOrder.value = null
+  cashModalError.value = ''
+}
+
+async function handleConfirmCashPayment({ orderUuid, cashReceived }) {
+  if (isSubmittingCash.value) return
+  isSubmittingCash.value = true
+  cashModalError.value = ''
+  try {
+    const res = await confirmPayment(orderUuid, cashReceived, { suppressGlobalError: true })
+    if (res?.ok) {
+      isCashModalOpen.value = false
+      selectedCashOrder.value = null
+    } else {
+      cashModalError.value = res?.message || 'Failed to verify cash payment.'
+    }
+  } finally {
+    isSubmittingCash.value = false
+  }
+}
+
+function handleOpenCancelOrderModal(order) {
+  selectedCancelOrder.value = order
+  cancelModalError.value = ''
+  isCancelModalOpen.value = true
+}
+
+function handleCloseCancelOrderModal() {
+  if (isSubmittingCancel.value) return
+  isCancelModalOpen.value = false
+  selectedCancelOrder.value = null
+  cancelModalError.value = ''
+}
+
+async function handleConfirmCancelOrder({ orderUuid, reason }) {
+  if (isSubmittingCancel.value) return
+  isSubmittingCancel.value = true
+  cancelModalError.value = ''
+  try {
+    const res = await cancelOrder(orderUuid, reason, { suppressGlobalError: true })
+    if (res?.ok) {
+      isCancelModalOpen.value = false
+      selectedCancelOrder.value = null
+    } else {
+      cancelModalError.value = res?.message || 'Failed to cancel order.'
+    }
+  } finally {
+    isSubmittingCancel.value = false
+  }
+}
+
+function handleOpenEditOrderModal(order) {
+  selectedEditOrder.value = order
+  editModalError.value = ''
+  isEditModalOpen.value = true
+}
+
+function handleCloseEditOrderModal() {
+  if (isSubmittingEdit.value) return
+  isEditModalOpen.value = false
+  selectedEditOrder.value = null
+  editModalError.value = ''
+}
+
+async function handleSaveEditedOrder({ orderUuid, items, reason }) {
+  if (isSubmittingEdit.value) return
+  isSubmittingEdit.value = true
+  editModalError.value = ''
+  try {
+    const res = await updateOrderItems(orderUuid, items, reason)
+    if (res?.ok) {
+      isEditModalOpen.value = false
+      selectedEditOrder.value = null
+    } else {
+      editModalError.value = res?.message || 'Failed to save order changes.'
+    }
+  } finally {
+    isSubmittingEdit.value = false
+  }
 }
 
 function handleAdvanceStatus({ orderUuid, nextStatus }) {
@@ -194,8 +323,79 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
         </div>
       </header>
 
+      <!-- Queue Status Filter Tabs & Order Search Bar -->
+      <div class="queue-filter-bar" role="region" aria-label="Filter and search active orders">
+        <div class="status-filter-pills" role="tablist" aria-label="Order queue status filter">
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'all' }"
+            :aria-selected="statusFilter === 'all'"
+            @click="statusFilter = 'all'"
+          >
+            All
+            <span class="pill-count tabular-nums">{{
+              counts.pending + counts.preparing + counts.ready
+            }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'pending' }"
+            :aria-selected="statusFilter === 'pending'"
+            @click="statusFilter = 'pending'"
+          >
+            Pending <span class="pill-count tabular-nums">{{ counts.pending }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'preparing' }"
+            :aria-selected="statusFilter === 'preparing'"
+            @click="statusFilter = 'preparing'"
+          >
+            Preparing <span class="pill-count tabular-nums">{{ counts.preparing }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-pill"
+            :class="{ active: statusFilter === 'ready' }"
+            :aria-selected="statusFilter === 'ready'"
+            @click="statusFilter = 'ready'"
+          >
+            Ready <span class="pill-count tabular-nums">{{ counts.ready }}</span>
+          </button>
+        </div>
+
+        <div class="queue-search-wrap">
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="queue-search-input"
+            placeholder="Search queue # (e.g. A-001) or customer name..."
+            aria-label="Search queue number or customer name"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="clear-search-btn"
+            aria-label="Clear search"
+            @click="searchQuery = ''"
+          >
+            Clear
+          </button>
+          <span v-if="searchQuery" class="search-match-count tabular-nums">
+            {{ totalFilteredCount }} match{{ totalFilteredCount === 1 ? '' : 'es' }}
+          </span>
+        </div>
+      </div>
+
       <!-- 3-Column Kanban Board (Operate Mode: 1024px+ Tablet Landscape) -->
-      <main class="kanban-grid">
+      <main class="kanban-grid" :data-status-filter="statusFilter">
         <!-- Column 1: Pending Payment & Hold Verification -->
         <section class="kanban-col" :aria-busy="isLoading">
           <header class="col-header pending-header">
@@ -228,16 +428,22 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="pendingOrders.length === 0" class="empty-column-state">
-              <span>✨ No pending orders</span>
+            <div v-else-if="filteredPendingOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching pending orders' : '✨ No pending orders'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in pendingOrders"
+              v-for="order in filteredPendingOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
               @view-proof="handleViewProof"
+              @verify-payment="handleVerifyPayment"
+              @collect-cash="handleOpenCashModal"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
               @void-order="handleVoidOrder"
             />
           </div>
@@ -274,15 +480,19 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="preparingOrders.length === 0" class="empty-column-state">
-              <span>🍳 Kitchen queue clear</span>
+            <div v-else-if="filteredPreparingOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching preparing orders' : '🍳 Kitchen queue clear'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in preparingOrders"
+              v-for="order in filteredPreparingOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
             />
           </div>
         </section>
@@ -317,15 +527,19 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
                 </div>
               </div>
             </template>
-            <div v-else-if="readyOrders.length === 0" class="empty-column-state">
-              <span>🍽️ No items waiting at counter</span>
+            <div v-else-if="filteredReadyOrders.length === 0" class="empty-column-state">
+              <span>{{
+                searchQuery ? '🔍 No matching ready orders' : '🍽️ No items waiting at counter'
+              }}</span>
             </div>
             <OrderQueueCard
               v-else
-              v-for="order in readyOrders"
+              v-for="order in filteredReadyOrders"
               :key="order.order_uuid"
               :order="order"
               @advance-status="handleAdvanceStatus"
+              @edit-order="handleOpenEditOrderModal"
+              @cancel-order="handleOpenCancelOrderModal"
             />
           </div>
         </section>
@@ -338,6 +552,40 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
         @close="handleCloseProofModal"
         @verify="handleVerifyPayment"
         @reject="handleRejectPayment"
+      />
+
+      <!-- Counter Cash Collection & Sukli Modal -->
+      <CashPaymentModal
+        :is-open="isCashModalOpen"
+        :order="selectedCashOrder"
+        :is-submitting="isSubmittingCash"
+        :submit-error="cashModalError"
+        @close="handleCloseCashModal"
+        @confirm="handleConfirmCashPayment"
+        @clear-error="cashModalError = ''"
+      />
+
+      <!-- Cancel Order with Reason Modal -->
+      <CancelOrderModal
+        :is-open="isCancelModalOpen"
+        :order="selectedCancelOrder"
+        :is-submitting="isSubmittingCancel"
+        :submit-error="cancelModalError"
+        @close="handleCloseCancelOrderModal"
+        @confirm="handleConfirmCancelOrder"
+        @clear-error="cancelModalError = ''"
+      />
+
+      <!-- Edit Order Items Modal -->
+      <EditOrderItemsModal
+        :is-open="isEditModalOpen"
+        :order="selectedEditOrder"
+        :menu-items="menuItems"
+        :is-submitting="isSubmittingEdit"
+        :submit-error="editModalError"
+        @close="handleCloseEditOrderModal"
+        @save="handleSaveEditedOrder"
+        @clear-error="editModalError = ''"
       />
 
       <!-- Void Expired Order Confirmation Modal -->
@@ -502,10 +750,104 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   opacity: 0.75;
 }
 
+.queue-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  background-color: var(--color-bg-surface);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.status-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background-color: var(--color-primary-base);
+  border-color: var(--color-primary-base);
+  color: #ffffff;
+}
+
+.pill-count {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.queue-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.queue-search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+}
+
+.clear-search-btn {
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-match-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
 .kanban-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-6);
+}
+
+.kanban-grid[data-status-filter='pending'],
+.kanban-grid[data-status-filter='preparing'],
+.kanban-grid[data-status-filter='ready'] {
+  grid-template-columns: 1fr;
+}
+
+.kanban-grid[data-status-filter='pending'] > .kanban-col:not(:nth-child(1)),
+.kanban-grid[data-status-filter='preparing'] > .kanban-col:not(:nth-child(2)),
+.kanban-grid[data-status-filter='ready'] > .kanban-col:not(:nth-child(3)) {
+  display: none;
 }
 
 .kanban-col {

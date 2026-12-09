@@ -31,6 +31,72 @@ const categories = ref([
 // Zero hardcoded items — dynamically populated exclusively from Neon database
 const menuItems = ref([])
 
+// Public customer reviews & ratings summary
+const selectedRatingFilter = ref('')
+const isLoadingFeedback = ref(false)
+const feedbackCache = new Map()
+let activeFeedbackController = null
+
+const feedbackSummary = ref({
+  average_rating: 0,
+  total_reviews: 0,
+  rating_breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+  comments: [],
+})
+
+async function fetchPublicFeedback(rating = selectedRatingFilter.value) {
+  const cacheKey = rating || 'all'
+  const cached = feedbackCache.get(cacheKey)
+  if (cached) {
+    feedbackSummary.value = cached
+  }
+
+  if (activeFeedbackController) {
+    activeFeedbackController.abort()
+  }
+  const controller = new AbortController()
+  activeFeedbackController = controller
+  isLoadingFeedback.value = !cached
+
+  try {
+    const params = new URLSearchParams({ per_page: '6' })
+    if (rating) {
+      params.set('rating', String(rating))
+      params.set('per_page', '12')
+    }
+
+    const res = await api.get(`/feedback/summary?${params.toString()}`, {
+      skipDedup: true,
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    if (res?.data) {
+      const nextSummary = {
+        average_rating: Number(res.data.average_rating ?? 0),
+        total_reviews: Number(res.data.total_reviews ?? res.data.total_feedback ?? 0),
+        rating_breakdown: res.data.rating_breakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+        comments: Array.isArray(res.data.comments) ? res.data.comments : [],
+      }
+      feedbackCache.set(cacheKey, nextSummary)
+      feedbackSummary.value = nextSummary
+    }
+  } catch {
+    if (controller.signal.aborted) return
+    // Keep existing reviews if unavailable
+  } finally {
+    if (activeFeedbackController === controller) {
+      activeFeedbackController = null
+      isLoadingFeedback.value = false
+    }
+  }
+}
+
+function selectRatingFilter(star) {
+  const next = selectedRatingFilter.value === star ? '' : star
+  selectedRatingFilter.value = next
+  fetchPublicFeedback(next)
+}
+
 function getItemEmoji(item) {
   if (item.emoji && item.emoji !== '🍽️') return item.emoji
   const name = (item.name || '').toLowerCase()
@@ -50,8 +116,8 @@ async function fetchMenuData() {
   isLoading.value = true
   try {
     const promises = [
-      api.get('/menu/categories').catch(() => null),
-      api.get('/menu/items').catch(() => null),
+      api.get('/menu/categories', { cacheTtlMs: 30000 }).catch(() => null),
+      api.get('/menu/items', { cacheTtlMs: 15000 }).catch(() => null),
     ]
 
     if (canFavorite.value) {
@@ -164,6 +230,7 @@ async function handleToggleFavorite(item) {
 
 onMounted(() => {
   fetchMenuData()
+  fetchPublicFeedback()
 })
 
 const filteredItems = computed(() => {
@@ -240,6 +307,83 @@ function goToCheckout() {
         @close="handleCloseCustomizer"
         @add-to-cart="handleAddToCartFromModal"
       />
+
+      <!-- Public Customer Reviews & Transparency Section -->
+      <section
+        v-if="feedbackSummary.total_reviews > 0"
+        class="public-reviews-section"
+        aria-label="Customer Reviews"
+      >
+        <header class="reviews-header">
+          <div>
+            <h2 class="reviews-title">Customer Feedback</h2>
+            <p class="reviews-sub">Verified ratings from recent campus canteen orders</p>
+          </div>
+          <div class="reviews-score-pill">
+            <span class="score-star" aria-hidden="true">★</span>
+            <span class="score-avg tabular-nums">{{
+              feedbackSummary.average_rating.toFixed(1)
+            }}</span>
+            <span class="score-count tabular-nums"
+              >({{ feedbackSummary.total_reviews }}
+              {{ feedbackSummary.total_reviews === 1 ? 'review' : 'reviews' }})</span
+            >
+          </div>
+        </header>
+
+        <div class="rating-filter-pills" role="tablist" aria-label="Filter reviews by star rating">
+          <button
+            type="button"
+            role="tab"
+            class="rating-pill"
+            :class="{ active: selectedRatingFilter === '' }"
+            :aria-selected="selectedRatingFilter === ''"
+            @click="selectRatingFilter('')"
+          >
+            All
+            <span class="rating-pill-count tabular-nums">{{ feedbackSummary.total_reviews }}</span>
+          </button>
+          <button
+            v-for="star in [5, 4, 3, 2, 1]"
+            :key="star"
+            type="button"
+            role="tab"
+            class="rating-pill"
+            :class="{ active: selectedRatingFilter === String(star) }"
+            :aria-selected="selectedRatingFilter === String(star)"
+            @click="selectRatingFilter(String(star))"
+          >
+            <span class="pill-stars" aria-hidden="true">{{ '★'.repeat(star) }}</span>
+            <span>{{ star }}</span>
+            <span class="rating-pill-count tabular-nums">{{
+              feedbackSummary.rating_breakdown?.[String(star)] || 0
+            }}</span>
+          </button>
+        </div>
+
+        <div v-if="feedbackSummary.comments.length === 0" class="reviews-empty-filter">
+          {{
+            isLoadingFeedback
+              ? 'Loading reviews...'
+              : `No ${selectedRatingFilter}-star reviews yet.`
+          }}
+        </div>
+
+        <div v-else class="reviews-grid">
+          <article v-for="rev in feedbackSummary.comments" :key="rev.id" class="public-review-card">
+            <div class="review-card-top">
+              <span class="reviewer-name">{{ rev.user_name || 'Guest Customer' }}</span>
+              <span class="review-stars tabular-nums" :aria-label="`${rev.rating} out of 5 stars`">
+                {{ '★'.repeat(rev.rating) }}{{ '☆'.repeat(Math.max(0, 5 - rev.rating)) }}
+              </span>
+            </div>
+            <p class="review-comment">
+              {{ rev.comments || 'Rated this order without additional comments.' }}
+            </p>
+            <time class="review-date">{{ rev.formatted_date }}</time>
+          </article>
+        </div>
+      </section>
     </div>
 
     <!-- Cart Warning Toast -->
@@ -364,6 +508,164 @@ function goToCheckout() {
 .checkout-btn:hover {
   background-color: var(--color-primary-hover);
   transform: translateY(-1px);
+}
+
+/* Public Reviews Section */
+.public-reviews-section {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.reviews-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.reviews-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.reviews-sub {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin: 2px 0 0 0;
+}
+
+.reviews-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-full);
+  padding: 6px 14px;
+}
+
+.score-star {
+  color: #f59e0b;
+  font-size: 16px;
+}
+
+.score-avg {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.score-count {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.public-review-card {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.review-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reviewer-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.review-stars {
+  color: #f59e0b;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.review-comment {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.review-date {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: auto;
+}
+
+.rating-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+}
+
+.rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rating-pill:hover {
+  border-color: var(--color-primary-base);
+}
+
+.rating-pill.active {
+  background-color: var(--color-primary-base);
+  border-color: var(--color-primary-base);
+  color: #ffffff;
+}
+
+.rating-pill .pill-stars {
+  color: #f59e0b;
+  letter-spacing: 0.5px;
+}
+
+.rating-pill.active .pill-stars {
+  color: #fde68a;
+}
+
+.rating-pill-count {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.reviews-empty-filter {
+  padding: var(--space-6);
+  text-align: center;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+  font-size: 13.5px;
 }
 
 /* Cart Error Toast */
