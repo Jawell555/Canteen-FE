@@ -5,6 +5,7 @@ import { useAuth } from '../composables/useAuth'
 import { usePreferences } from '../composables/usePreferences'
 import { useNotifications } from '../composables/useNotifications'
 import { api } from '../services/api'
+import { resolveMediaUrl } from '../services/media'
 
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -42,7 +43,9 @@ const isSavingProfile = ref(false)
 const profileMessage = ref('')
 const profileMessageType = ref('info')
 
-const profilePhoto = computed(() => previewPhotoUrl.value || user.value?.profile_photo_url || null)
+const profilePhoto = computed(
+  () => previewPhotoUrl.value || resolveMediaUrl(user.value?.profile_photo_url) || null,
+)
 
 function clearPreviewUrl() {
   if (previewPhotoUrl.value) {

@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth'
 import { useNotifications } from '../../composables/useNotifications'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 import LoginModal from './LoginModal.vue'
 import RegisterModal from './RegisterModal.vue'
 
@@ -528,8 +529,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
               <div v-if="isAuthenticated" class="drawer-user-info">
                 <span class="drawer-avatar">
                   <img
-                    v-if="user?.profile_photo_url"
-                    :src="user.profile_photo_url"
+                    v-if="isImageUrl(user?.profile_photo_url)"
+                    :src="resolveMediaUrl(user?.profile_photo_url)"
                     :alt="`${user?.name || 'User'} profile photo`"
                     class="drawer-avatar-img"
                   />
