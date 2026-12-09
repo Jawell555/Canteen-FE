@@ -4,6 +4,7 @@ import BaseModal from '../common/BaseModal.vue'
 import BaseButton from '../common/BaseButton.vue'
 import BaseBadge from '../common/BaseBadge.vue'
 import { useCart, formatCurrency } from '../../composables/useCart'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 
 const props = defineProps({
   isOpen: {
@@ -105,8 +106,8 @@ function handleSubmit() {
       <div class="item-summary-bar">
         <div class="item-media">
           <img
-            v-if="/^(https?:\/\/|\/|data:image\/)/i.test(item.image_url || '')"
-            :src="item.image_url"
+            v-if="isImageUrl(item.image_url)"
+            :src="resolveMediaUrl(item.image_url)"
             :alt="item.name"
             class="item-photo"
           />

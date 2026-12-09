@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import BaseModal from '../common/BaseModal.vue'
 import BaseButton from '../common/BaseButton.vue'
 import BaseAlert from '../common/BaseAlert.vue'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 
 const props = defineProps({
   isOpen: {
@@ -73,9 +74,9 @@ function handleConfirmReject() {
       <!-- Proof Screenshot Display -->
       <div class="screenshot-container">
         <span class="screenshot-label">Uploaded Screenshot Proof:</span>
-        <div v-if="order.payment?.proof_image_url" class="img-wrapper">
+        <div v-if="isImageUrl(order.payment?.proof_image_url)" class="img-wrapper">
           <img
-            :src="order.payment.proof_image_url"
+            :src="resolveMediaUrl(order.payment?.proof_image_url)"
             alt="GCash payment proof screenshot"
             class="proof-img"
           />

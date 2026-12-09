@@ -87,9 +87,14 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 <style scoped>
 .app-footer {
   background-color: #4a1c0e;
-  background-color: color-mix(in srgb, var(--color-primary-active) 62%, var(--color-text-primary));
+  background-color: color-mix(in srgb, var(--color-primary-active) 62%, #1c1917);
   color: var(--color-text-inverse);
   border-top: 3px solid var(--color-primary-base);
+}
+
+:global(:root[data-theme='dark']) .app-footer {
+  background-color: #162032;
+  border-top: 2px solid var(--color-primary-base);
 }
 
 .footer-container {
@@ -144,7 +149,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-primary-subtle);
+  color: #fed7aa;
   font-weight: 600;
 }
 
@@ -167,7 +172,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-primary-subtle);
+  color: #fed7aa;
   margin: 0;
 }
 

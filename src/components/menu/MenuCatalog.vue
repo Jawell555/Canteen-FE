@@ -1,10 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import BaseBadge from '../common/BaseBadge.vue'
-
-function isImageUrl(value) {
-  return /^(https?:\/\/|\/|data:image\/)/i.test(value || '')
-}
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 
 const props = defineProps({
   categories: {
@@ -268,7 +265,7 @@ const displaySections = computed(() => {
               </button>
               <img
                 v-if="isImageUrl(item.image_url)"
-                :src="item.image_url"
+                :src="resolveMediaUrl(item.image_url)"
                 :alt="item.name"
                 class="food-photo"
                 loading="lazy"

@@ -9,6 +9,7 @@ import ReceiptView from '../components/orders/ReceiptView.vue'
 import { useCart } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
 import { api } from '../services/api'
+import { isImageUrl, resolveMediaUrl } from '../services/media'
 
 const router = useRouter()
 const { items: cartItems, addItem, isHoldActive, startHold } = useCart()
@@ -487,8 +488,8 @@ function handleFeedbackSubmitted({ orderUuid }) {
     <header class="profile-header-card">
       <div class="avatar-circle" aria-hidden="true">
         <img
-          v-if="user?.profile_photo_url"
-          :src="user.profile_photo_url"
+          v-if="isImageUrl(user?.profile_photo_url)"
+          :src="resolveMediaUrl(user?.profile_photo_url)"
           :alt="`${user?.name || 'User'} profile photo`"
           class="avatar-photo"
         />
@@ -844,8 +845,8 @@ function handleFeedbackSubmitted({ orderUuid }) {
             <div class="fav-top-row">
               <div class="fav-media">
                 <img
-                  v-if="/^(https?:\/\/|\/|data:image\/)/i.test(fav.image_url || '')"
-                  :src="fav.image_url"
+                  v-if="isImageUrl(fav.image_url)"
+                  :src="resolveMediaUrl(fav.image_url)"
                   :alt="fav.name"
                   class="fav-photo"
                 />

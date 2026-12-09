@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../services/api'
+import { resolveMediaUrl } from '../services/media'
 import { useAuth } from '../composables/useAuth'
 import AdminSalesReport from '../components/admin/AdminSalesReport.vue'
 import AdminMenuManager from '../components/admin/AdminMenuManager.vue'
@@ -133,7 +134,7 @@ const qrPreviewUrl = ref('')
 async function fetchGcashQr() {
   try {
     const res = await api.get('/payment/gcash-qr')
-    gcashQrUrl.value = res.data?.gcash_qr_url || null
+    gcashQrUrl.value = resolveMediaUrl(res.data?.gcash_qr_url) || null
   } catch {
     gcashQrUrl.value = null
   }
@@ -185,7 +186,7 @@ async function handleUploadGcashQr() {
     const formData = new FormData()
     formData.append('qr_image', qrSelectedFile.value)
     const res = await api.post('/admin/payment/gcash-qr', formData)
-    gcashQrUrl.value = res.data?.gcash_qr_url || null
+    gcashQrUrl.value = resolveMediaUrl(res.data?.gcash_qr_url) || null
     qrSuccess.value = 'GCash QR code updated! Customers will now see this QR at checkout.'
     qrSelectedFile.value = null
     if (qrPreviewUrl.value) {
