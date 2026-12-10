@@ -7,6 +7,7 @@ import BaseModal from '../components/common/BaseModal.vue'
 import { useCart, formatCurrency } from '../composables/useCart'
 import { useAuth } from '../composables/useAuth'
 import { api, setGuestToken } from '../services/api'
+import { resolveMediaUrl } from '../services/media'
 
 const router = useRouter()
 const { user, isAuthenticated } = useAuth()
@@ -72,7 +73,7 @@ async function fetchGcashQr() {
   isLoadingQr.value = true
   try {
     const res = await api.get('/payment/gcash-qr')
-    gcashQrUrl.value = res.data?.gcash_qr_url || null
+    gcashQrUrl.value = resolveMediaUrl(res.data?.gcash_qr_url) || null
   } catch {
     gcashQrUrl.value = null
   } finally {

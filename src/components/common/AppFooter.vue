@@ -1,5 +1,6 @@
 <script setup>
 import { usePreferences } from '../../composables/usePreferences'
+import canteenaLogo from '../../assets/canteena-logo.svg'
 
 const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 </script>
@@ -11,7 +12,13 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
         <!-- A. Branding -->
         <div class="footer-brand-col">
           <router-link to="/" class="footer-brand-link">
-            <span class="footer-brand-logo" aria-hidden="true">🍳</span>
+            <img
+              :src="canteenaLogo"
+              alt=""
+              width="34"
+              height="34"
+              class="footer-brand-logo"
+            />
             <div class="footer-brand-text">
               <span class="footer-brand-name">Canteena</span>
               <span class="footer-brand-sub">Campus Bites</span>
@@ -87,9 +94,14 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 <style scoped>
 .app-footer {
   background-color: #4a1c0e;
-  background-color: color-mix(in srgb, var(--color-primary-active) 62%, var(--color-text-primary));
+  background-color: color-mix(in srgb, var(--color-primary-active) 62%, #1c1917);
   color: var(--color-text-inverse);
   border-top: 3px solid var(--color-primary-base);
+}
+
+:global(:root[data-theme='dark']) .app-footer {
+  background-color: #162032;
+  border-top: 2px solid var(--color-primary-base);
 }
 
 .footer-container {
@@ -121,10 +133,13 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 }
 
 .footer-brand-logo {
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 34px;
+  height: 34px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .footer-brand-text {
@@ -144,7 +159,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-primary-subtle);
+  color: #fed7aa;
   font-weight: 600;
 }
 
@@ -167,7 +182,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-primary-subtle);
+  color: #fed7aa;
   margin: 0;
 }
 

@@ -3,8 +3,10 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth'
 import { useNotifications } from '../../composables/useNotifications'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 import LoginModal from './LoginModal.vue'
 import RegisterModal from './RegisterModal.vue'
+import canteenaLogo from '../../assets/canteena-logo.svg'
 
 defineProps({
   cartCount: {
@@ -181,7 +183,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
 
         <!-- Brand Link -->
         <router-link to="/" class="brand-link" @click="closeMobileDrawer">
-          <span class="brand-logo" aria-hidden="true">🍳</span>
+          <img :src="canteenaLogo" alt="" width="32" height="32" class="brand-logo" />
           <div class="brand-text">
             <span class="brand-name">Canteena</span>
             <span class="brand-sub">Campus Bites</span>
@@ -507,7 +509,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
           <aside class="drawer-panel">
             <header class="drawer-header">
               <div class="drawer-brand">
-                <span class="brand-logo" aria-hidden="true">🍳</span>
+                <img :src="canteenaLogo" alt="" width="32" height="32" class="brand-logo" />
                 <div class="brand-text">
                   <span class="brand-name">Canteena</span>
                   <span class="brand-sub">Campus Bites</span>
@@ -528,8 +530,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
               <div v-if="isAuthenticated" class="drawer-user-info">
                 <span class="drawer-avatar">
                   <img
-                    v-if="user?.profile_photo_url"
-                    :src="user.profile_photo_url"
+                    v-if="isImageUrl(user?.profile_photo_url)"
+                    :src="resolveMediaUrl(user?.profile_photo_url)"
                     :alt="`${user?.name || 'User'} profile photo`"
                     class="drawer-avatar-img"
                   />
@@ -886,10 +888,12 @@ watch(isMobileDrawerOpen, (isOpen) => {
 }
 
 .brand-logo {
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 32px;
+  height: 32px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 8px;
 }
 
 .brand-text {

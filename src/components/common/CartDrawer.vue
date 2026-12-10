@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import BaseButton from './BaseButton.vue'
 import BaseAlert from './BaseAlert.vue'
 import { useCart, formatCurrency } from '../../composables/useCart'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 
 const props = defineProps({
   isOpen: {
@@ -66,10 +67,6 @@ function handleBrowseMenu() {
 function handleGoToCheckout() {
   handleClose()
   router.push('/checkout')
-}
-
-function isImageUrl(value) {
-  return /^(https?:\/\/|\/|data:image\/)/i.test(value || '')
 }
 
 function getItemEmoji(item) {
@@ -185,7 +182,7 @@ onUnmounted(() => {
                   <div class="cart-item-thumb">
                     <img
                       v-if="isImageUrl(item.image_url)"
-                      :src="item.image_url"
+                      :src="resolveMediaUrl(item.image_url)"
                       :alt="item.name"
                       class="cart-item-img"
                     />

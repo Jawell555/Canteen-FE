@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../../services/api'
+import { isImageUrl, resolveMediaUrl } from '../../services/media'
 import BaseButton from '../common/BaseButton.vue'
 import BaseModal from '../common/BaseModal.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -62,10 +63,6 @@ function showToast(message, tone = 'success') {
   toastTimer = setTimeout(() => {
     toastMessage.value = ''
   }, 2600)
-}
-
-function isImageUrl(value) {
-  return /^(https?:\/\/|\/|data:image\/|blob:)/i.test(value || '')
 }
 
 function isActiveToday(item) {
@@ -293,7 +290,7 @@ function openEditModal(item, focusMessage = '') {
   fieldErrors.value = {}
   revokeObjectPreview()
   imageFile.value = null
-  imagePreviewUrl.value = isImageUrl(item.image_url) ? item.image_url : ''
+  imagePreviewUrl.value = resolveMediaUrl(item.image_url)
   removeExistingImage.value = false
 
   formData.value = {
@@ -910,7 +907,7 @@ async function handleConfirmModalAction() {
             <div class="card-media">
               <img
                 v-if="isImageUrl(item.image_url)"
-                :src="item.image_url"
+                :src="resolveMediaUrl(item.image_url)"
                 :alt="item.name"
                 class="card-media-img"
                 loading="lazy"
@@ -1435,9 +1432,12 @@ async function handleConfirmModalAction() {
     box-shadow 180ms ease;
 }
 
-.scope-tab:hover:not(.active) {
-  color: var(--color-text-primary);
-  background-color: rgba(255, 255, 255, 0.55);
+@media (hover: hover) {
+  .scope-tab:hover:not(.active) {
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-surface);
+    background-color: color-mix(in srgb, var(--color-bg-surface) 72%, transparent);
+  }
 }
 
 .scope-tab:active {
@@ -1455,7 +1455,7 @@ async function handleConfirmModalAction() {
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 5px;
-  background-color: rgba(28, 25, 23, 0.08);
+  background-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
   color: var(--color-text-secondary);
 }
 
@@ -1788,7 +1788,11 @@ async function handleConfirmModalAction() {
   width: 100%;
   height: 100%;
   padding: var(--space-4);
-  background: radial-gradient(circle at 50% 45%, #fdfbf7 0%, #efeae0 100%);
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--color-bg-surface) 0%,
+    var(--color-bg-subtle) 100%
+  );
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1846,7 +1850,8 @@ async function handleConfirmModalAction() {
   padding: 4px 10px;
   border-radius: var(--radius-full);
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
 
 .status-dot {
@@ -1874,6 +1879,21 @@ async function handleConfirmModalAction() {
   border: 1px solid rgba(75, 85, 99, 0.25);
 }
 
+:global(:root[data-theme='dark']) .status-pill.tone-active {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+:global(:root[data-theme='dark']) .status-pill.tone-danger {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+:global(:root[data-theme='dark']) .status-pill.tone-inactive {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
 .card-edit-fab {
   position: absolute;
   top: 12px;
@@ -1881,7 +1901,9 @@ async function handleConfirmModalAction() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background-color: rgba(255, 255, 255, 0.95);
+  background-color: var(--color-bg-surface);
+  background-color: color-mix(in srgb, var(--color-bg-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-full);
@@ -1897,10 +1919,12 @@ async function handleConfirmModalAction() {
     border-color 150ms ease;
 }
 
-.card-edit-fab:hover {
-  background-color: var(--color-primary-base);
-  border-color: var(--color-primary-base);
-  color: var(--color-text-inverse);
+@media (hover: hover) {
+  .card-edit-fab:hover {
+    background-color: var(--color-primary-base);
+    border-color: var(--color-primary-base);
+    color: var(--color-text-inverse);
+  }
 }
 
 .card-edit-fab:active {

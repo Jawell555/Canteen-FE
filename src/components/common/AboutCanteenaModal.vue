@@ -1,6 +1,7 @@
 <script setup>
 import BaseModal from './BaseModal.vue'
 import BaseButton from './BaseButton.vue'
+import canteenaLogo from '../../assets/canteena-logo.svg'
 
 defineProps({
   isOpen: {
@@ -41,7 +42,7 @@ const teamMembers = [
     <div class="about-body">
       <div class="about-hero">
         <div class="about-brand-row">
-          <span class="about-logo" aria-hidden="true">🍳</span>
+          <img :src="canteenaLogo" alt="" width="40" height="40" class="about-logo" />
           <div>
             <h3 class="about-heading">Canteena: Campus Bites</h3>
             <p class="about-sub">Centralized School Canteen Online Ordering &amp; Queue System</p>
@@ -146,7 +147,12 @@ const teamMembers = [
 }
 
 .about-logo {
-  font-size: 28px;
+  width: 40px;
+  height: 40px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 10px;
 }
 
 .about-heading {
