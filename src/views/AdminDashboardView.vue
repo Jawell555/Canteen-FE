@@ -11,6 +11,11 @@ import BaseButton from '../components/common/BaseButton.vue'
 import BaseBadge from '../components/common/BaseBadge.vue'
 import BaseModal from '../components/common/BaseModal.vue'
 import ConfirmModal from '../components/common/ConfirmModal.vue'
+import {
+  AUDIT_ACTION_GROUPS,
+  formatAuditLogRow,
+  getActionMeta,
+} from '../utils/auditLogFormatter'
 
 const route = useRoute()
 const { isAdmin, isAuthenticated } = useAuth()
@@ -74,6 +79,29 @@ const auditActionFilter = ref('')
 const auditRoleFilter = ref('')
 const auditStartDate = ref('')
 const auditEndDate = ref('')
+const selectedAuditEntry = ref(null)
+const showRawAuditJson = ref(false)
+
+const formattedAuditLogs = computed(() => auditLogs.value.map(formatAuditLogRow))
+const hasActiveAuditFilters = computed(() =>
+  Boolean(
+    auditSearch.value.trim() ||
+      auditActionFilter.value ||
+      auditRoleFilter.value ||
+      auditStartDate.value ||
+      auditEndDate.value,
+  ),
+)
+
+function openAuditInspector(entry) {
+  selectedAuditEntry.value = entry
+  showRawAuditJson.value = false
+}
+
+function closeAuditInspector() {
+  selectedAuditEntry.value = null
+  showRawAuditJson.value = false
+}
 
 // Support Tickets & Announcements (Inbox tab)
 const inboxSubTab = ref('announcements')
@@ -1205,6 +1233,9 @@ async function toggleStaffStatus(staff) {
               Immutable log of cashier actions, order edits, category changes, and staff updates
             </p>
           </div>
+          <span class="audit-count-pill tabular-nums">
+            {{ auditPagination.total }} {{ auditPagination.total === 1 ? 'event' : 'events' }}
+          </span>
         </div>
 
         <form class="filter-toolbar" @submit.prevent="fetchAuditLogs(1)">
@@ -1223,25 +1254,15 @@ async function toggleStaffStatus(staff) {
             @change="fetchAuditLogs(1)"
           >
             <option value="">All Actions</option>
-            <option value="place_order">place_order</option>
-            <option value="verify_payment">verify_payment</option>
-            <option value="update_order_status">update_order_status</option>
-            <option value="edit_order_items">edit_order_items</option>
-            <option value="cancel_order">cancel_order</option>
-            <option value="create_menu_item">create_menu_item</option>
-            <option value="update_menu_item">update_menu_item</option>
-            <option value="create_category">create_category</option>
-            <option value="update_category">update_category</option>
-            <option value="delete_category">delete_category</option>
-            <option value="create_staff_account">create_staff_account</option>
-            <option value="update_staff_account">update_staff_account</option>
-            <option value="reset_staff_password">reset_staff_password</option>
-            <option value="toggle_staff_active">toggle_staff_active</option>
-            <option value="create_announcement">create_announcement</option>
-            <option value="update_announcement">update_announcement</option>
-            <option value="delete_announcement">delete_announcement</option>
-            <option value="create_support_ticket">create_support_ticket</option>
-            <option value="update_support_ticket">update_support_ticket</option>
+            <optgroup
+              v-for="group in AUDIT_ACTION_GROUPS"
+              :key="group.label"
+              :label="group.label"
+            >
+              <option v-for="actionCode in group.options" :key="actionCode" :value="actionCode">
+                {{ getActionMeta(actionCode).label }}
+              </option>
+            </optgroup>
           </select>
           <select
             v-model="auditRoleFilter"
@@ -1270,20 +1291,31 @@ async function toggleStaffStatus(staff) {
             @change="fetchAuditLogs(1)"
           />
           <BaseButton type="submit" variant="primary" size="sm">Filter</BaseButton>
-          <BaseButton type="button" variant="ghost" size="sm" @click="resetAuditFilters"
+          <BaseButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            :disabled="!hasActiveAuditFilters"
+            @click="resetAuditFilters"
             >Reset</BaseButton
           >
         </form>
 
-        <div class="table-container">
-          <table class="admin-table">
+        <div
+          class="table-container audit-table-container"
+          role="region"
+          aria-label="System Audit Trail"
+          tabindex="0"
+        >
+          <table class="admin-table audit-table">
             <thead>
               <tr>
                 <th>Timestamp</th>
                 <th>Action</th>
                 <th>Actor</th>
-                <th>Target Entity</th>
-                <th>Audit Log Details</th>
+                <th>Target</th>
+                <th>Details</th>
+                <th class="text-right">Inspect</th>
               </tr>
             </thead>
             <tbody>
@@ -1294,26 +1326,73 @@ async function toggleStaffStatus(staff) {
                   <td><div class="skel-line skel-w-md shimmer"></div></td>
                   <td><div class="skel-line skel-w-sm shimmer"></div></td>
                   <td><div class="skel-line skel-w-xl shimmer"></div></td>
+                  <td><div class="skel-line skel-w-sm skel-ml-auto shimmer"></div></td>
                 </tr>
               </template>
-              <tr v-else-if="auditLogs.length === 0">
-                <td colspan="5" class="table-empty-cell">No audit logs recorded yet.</td>
-              </tr>
-              <tr v-else v-for="log in auditLogs" :key="log.id">
-                <td class="tabular-nums font-mono text-muted">{{ log.created_at }}</td>
-                <td>
-                  <span class="action-tag" :class="log.action">{{ log.action }}</span>
-                </td>
-                <td class="font-bold">{{ log.user_name }}</td>
-                <td>
+              <tr v-else-if="formattedAuditLogs.length === 0">
+                <td colspan="6" class="table-empty-cell">
                   {{
-                    log.entity_id !== null && log.entity_id !== undefined
-                      ? `#${log.entity_id}`
-                      : 'Bulk'
+                    hasActiveAuditFilters
+                      ? 'No audit logs match your current filters.'
+                      : 'No audit logs recorded yet.'
                   }}
-                  ({{ log.entity_type }})
                 </td>
-                <td class="details-cell">{{ log.details }}</td>
+              </tr>
+              <tr v-else v-for="entry in formattedAuditLogs" :key="entry.raw.id">
+                <td data-label="Timestamp" class="audit-col-time tabular-nums">
+                  <div class="audit-date">{{ entry.timestamp.date }}</div>
+                  <div v-if="entry.timestamp.time" class="audit-time">{{ entry.timestamp.time }}</div>
+                </td>
+                <td data-label="Action" class="audit-col-action">
+                  <BaseBadge :variant="entry.actionMeta.variant" size="sm">
+                    {{ entry.actionMeta.label }}
+                  </BaseBadge>
+                </td>
+                <td data-label="Actor" class="audit-col-actor">
+                  <div class="audit-actor-name">{{ entry.actor.name }}</div>
+                  <div class="audit-actor-role">{{ entry.actor.roleLabel }}</div>
+                </td>
+                <td data-label="Target" class="audit-col-target tabular-nums">
+                  <div class="audit-target-primary">{{ entry.target.primary }}</div>
+                  <div v-if="entry.target.secondary" class="audit-target-secondary">
+                    {{ entry.target.secondary }}
+                  </div>
+                </td>
+                <td data-label="Details" class="audit-col-details">
+                  <div class="audit-summary">{{ entry.formattedDetails.summary }}</div>
+                  <div v-if="entry.formattedDetails.chips.length > 0" class="audit-chip-list">
+                    <template
+                      v-for="(chip, idx) in entry.formattedDetails.chips"
+                      :key="`${entry.raw.id}-chip-${idx}`"
+                    >
+                      <a
+                        v-if="chip.href"
+                        :href="chip.href"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="audit-chip audit-chip-link"
+                        :class="`tone-${chip.tone}`"
+                      >
+                        <span class="audit-chip-label">{{ chip.label }}:</span>
+                        <span class="audit-chip-value">{{ chip.value }} ↗</span>
+                      </a>
+                      <span v-else class="audit-chip" :class="`tone-${chip.tone}`">
+                        <span class="audit-chip-label">{{ chip.label }}:</span>
+                        <span class="audit-chip-value">{{ chip.value }}</span>
+                      </span>
+                    </template>
+                  </div>
+                </td>
+                <td data-label="Inspect" class="audit-col-inspect text-right">
+                  <button
+                    type="button"
+                    class="action-link-btn audit-inspect-btn"
+                    :aria-label="`Inspect audit log #${entry.raw.id}`"
+                    @click="openAuditInspector(entry)"
+                  >
+                    Details
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -1948,6 +2027,92 @@ async function toggleStaffStatus(staff) {
       </template>
     </BaseModal>
 
+    <!-- Audit Entry Inspector Modal -->
+    <BaseModal
+      :is-open="Boolean(selectedAuditEntry)"
+      title="Audit Event Details"
+      max-width="560px"
+      @close="closeAuditInspector"
+    >
+      <div v-if="selectedAuditEntry" class="audit-modal-body">
+        <div class="audit-modal-top">
+          <BaseBadge :variant="selectedAuditEntry.actionMeta.variant" size="md">
+            {{ selectedAuditEntry.actionMeta.label }}
+          </BaseBadge>
+          <span class="audit-modal-code tabular-nums">
+            Event #{{ selectedAuditEntry.raw.id }} · {{ selectedAuditEntry.raw.action }}
+          </span>
+        </div>
+
+        <p class="audit-modal-summary">{{ selectedAuditEntry.formattedDetails.summary }}</p>
+
+        <dl class="audit-meta-grid">
+          <div class="audit-meta-item">
+            <dt>Timestamp</dt>
+            <dd class="tabular-nums">{{ selectedAuditEntry.raw.created_at || '—' }}</dd>
+          </div>
+          <div class="audit-meta-item">
+            <dt>Actor</dt>
+            <dd>
+              {{ selectedAuditEntry.actor.name }}
+              <span class="audit-modal-role">({{ selectedAuditEntry.actor.roleLabel }})</span>
+            </dd>
+          </div>
+          <div class="audit-meta-item">
+            <dt>Target</dt>
+            <dd class="tabular-nums">{{ selectedAuditEntry.target.primary }}</dd>
+          </div>
+          <div class="audit-meta-item">
+            <dt>IP Address</dt>
+            <dd class="tabular-nums">{{ selectedAuditEntry.raw.ip_address || '—' }}</dd>
+          </div>
+        </dl>
+
+        <div v-if="selectedAuditEntry.rawFields.length > 0" class="audit-fields-box">
+          <h4 class="audit-fields-heading">Recorded Properties</h4>
+          <dl class="audit-fields-list">
+            <div
+              v-for="field in selectedAuditEntry.rawFields"
+              :key="field.key"
+              class="audit-field-row"
+            >
+              <dt>{{ field.label }}</dt>
+              <dd class="tabular-nums">
+                <a
+                  v-if="field.isUrl"
+                  :href="field.rawUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="audit-field-url"
+                >
+                  {{ field.rawUrl }} ↗
+                </a>
+                <span v-else>{{ field.value }}</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="audit-raw-toggle-row">
+          <button
+            type="button"
+            class="action-link-btn"
+            @click="showRawAuditJson = !showRawAuditJson"
+          >
+            {{ showRawAuditJson ? 'Hide Raw JSON' : 'View Raw JSON' }}
+          </button>
+        </div>
+
+        <pre v-if="showRawAuditJson" class="audit-raw-json">{{
+          JSON.stringify(selectedAuditEntry.details, null, 2)
+        }}</pre>
+      </div>
+
+      <template #footer>
+        <BaseButton variant="primary" size="md" @click="closeAuditInspector">Close</BaseButton>
+      </template>
+    </BaseModal>
+
     <!-- Non-blocking AJAX Delete Confirmation Modal -->
     <ConfirmModal
       :is-open="confirmDialog.isOpen"
@@ -2362,5 +2527,419 @@ async function toggleStaffStatus(staff) {
   margin: 0;
   font-size: 13px;
   color: var(--color-text-secondary);
+}
+
+/* System Audit Trail Organization & Responsive Table */
+.audit-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.audit-table-container {
+  container-type: inline-size;
+}
+
+.audit-table {
+  table-layout: auto;
+}
+
+.audit-table td {
+  vertical-align: top;
+}
+
+.audit-col-time,
+.audit-col-action,
+.audit-col-target,
+.audit-col-inspect {
+  white-space: nowrap;
+}
+
+.audit-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+}
+
+.audit-time {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.audit-actor-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+}
+
+.audit-actor-role {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+.audit-target-primary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+}
+
+.audit-target-secondary {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audit-col-details {
+  min-width: 260px;
+  max-width: 440px;
+}
+
+.audit-summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.audit-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 12px;
+  line-height: 1.25;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.audit-chip-label {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.audit-chip-value {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.audit-chip.tone-accent {
+  background-color: var(--color-primary-subtle);
+  border-color: rgba(234, 88, 12, 0.28);
+}
+
+.audit-chip.tone-accent .audit-chip-value {
+  color: var(--color-primary-base);
+}
+
+.audit-chip.tone-ready {
+  background-color: var(--status-ready-bg);
+  border-color: rgba(22, 163, 74, 0.25);
+}
+
+.audit-chip.tone-ready .audit-chip-value {
+  color: var(--status-ready-text);
+}
+
+.audit-chip.tone-preparing {
+  background-color: var(--status-preparing-bg);
+  border-color: rgba(234, 88, 12, 0.25);
+}
+
+.audit-chip.tone-preparing .audit-chip-value {
+  color: var(--status-preparing-text);
+}
+
+.audit-chip.tone-danger {
+  background-color: var(--status-danger-bg);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.audit-chip.tone-danger .audit-chip-value {
+  color: var(--status-danger-text);
+}
+
+.audit-chip-link {
+  text-decoration: none;
+  transition:
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 150ms ease;
+}
+
+.audit-chip-link:active,
+.audit-inspect-btn:active {
+  transform: scale(0.97);
+}
+
+.audit-inspect-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  transition:
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+@media (hover: hover) {
+  .audit-chip-link:hover {
+    border-color: var(--color-primary-base);
+  }
+
+  .audit-inspect-btn:hover {
+    background-color: var(--color-primary-subtle);
+    border-color: var(--color-primary-base);
+  }
+}
+
+/* Audit Inspector Modal */
+.audit-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.audit-modal-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.audit-modal-code {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.audit-modal-summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+}
+
+.audit-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.audit-meta-item dt {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  margin-bottom: 2px;
+}
+
+.audit-meta-item dd {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.audit-modal-role {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.audit-fields-box {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.audit-fields-heading {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.audit-fields-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-field-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+  gap: var(--space-2);
+  font-size: 13px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.audit-field-row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.audit-field-row dt {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.audit-field-row dd {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.audit-field-url {
+  color: var(--color-primary-base);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.audit-raw-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.audit-raw-json {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  max-height: 220px;
+}
+
+@container (width < 760px) {
+  .audit-table,
+  .audit-table thead,
+  .audit-table tbody,
+  .audit-table tr,
+  .audit-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .audit-table thead {
+    display: none;
+  }
+
+  .audit-table tbody tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .audit-table tbody td {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: start;
+    padding: 6px 0;
+    border-bottom: none;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .audit-table tbody td::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    padding-top: 2px;
+  }
+
+  .audit-table tbody td > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .audit-table tbody td.table-empty-cell {
+    display: block;
+    text-align: center;
+    padding: 28px 12px !important;
+  }
+
+  .audit-table tbody td.table-empty-cell::before {
+    content: none;
+  }
+
+  .audit-col-details {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .audit-col-inspect {
+    padding-top: 8px;
+  }
+
+  .audit-inspect-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
+
+@media (max-width: 540px) {
+  .audit-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-field-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-chip-link,
+  .audit-inspect-btn {
+    transition: none;
+  }
 }
 </style>
