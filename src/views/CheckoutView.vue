@@ -522,13 +522,15 @@ async function handlePlaceOrder() {
 
 .checkout-grid {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
   gap: var(--space-6);
   margin-top: var(--space-6);
 }
 
 .checkout-form-card,
 .order-summary-card {
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-subtle);
@@ -601,6 +603,7 @@ async function handlePlaceOrder() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .form-label {
@@ -616,6 +619,10 @@ async function handlePlaceOrder() {
 }
 
 .form-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
@@ -644,7 +651,13 @@ async function handlePlaceOrder() {
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   cursor: pointer;
+  min-width: 0;
   transition: all 0.15s ease;
+}
+
+.payment-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .payment-card.active {
@@ -665,6 +678,8 @@ async function handlePlaceOrder() {
 }
 
 .gcash-fields {
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-3) var(--space-4);
   background-color: var(--color-bg-subtle);
   border-radius: var(--radius-md);
@@ -680,8 +695,10 @@ async function handlePlaceOrder() {
 
 .summary-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   font-size: 14px;
   padding: 6px 0;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -690,23 +707,29 @@ async function handlePlaceOrder() {
 .item-title-group {
   display: flex;
   flex-direction: column;
+  flex: 1 1 160px;
+  min-width: 0;
 }
 
 .item-name {
   font-weight: 600;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .item-note {
   font-size: 12px;
   color: var(--color-text-secondary);
   font-style: italic;
+  overflow-wrap: anywhere;
 }
 
 .item-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .qty-stepper {
@@ -720,7 +743,9 @@ async function handlePlaceOrder() {
 .qty-btn {
   background: transparent;
   border: none;
-  padding: 2px 8px;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 4px 8px;
   cursor: pointer;
   font-weight: bold;
   font-size: 14px;
@@ -749,6 +774,11 @@ async function handlePlaceOrder() {
   color: var(--status-danger-accent);
   font-size: 18px;
   cursor: pointer;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 4px;
 }
 
@@ -781,6 +811,7 @@ async function handlePlaceOrder() {
 
 .gcash-qr-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -790,15 +821,18 @@ async function handlePlaceOrder() {
   background: transparent;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  padding: 4px 10px;
+  padding: 6px 12px;
+  min-height: 36px;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-primary-base);
   cursor: pointer;
 }
 
-.qr-enlarge-btn:hover {
-  background: var(--color-primary-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .qr-enlarge-btn:hover {
+    background: var(--color-primary-subtle);
+  }
 }
 
 .gcash-qr-frame {
@@ -850,6 +884,7 @@ async function handlePlaceOrder() {
 
 .proof-preview-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-2);
@@ -870,16 +905,33 @@ async function handlePlaceOrder() {
   background: transparent;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  padding: 6px 12px;
+  padding: 8px 14px;
+  min-height: 40px;
   font-size: 12px;
   font-weight: 600;
   color: var(--status-danger-accent);
   cursor: pointer;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .checkout-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .checkout-view {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .checkout-form-card,
+  .order-summary-card {
+    padding: var(--space-4);
+  }
+
+  .gcash-fields {
+    margin-left: 0;
+    padding: var(--space-3);
   }
 }
 </style>

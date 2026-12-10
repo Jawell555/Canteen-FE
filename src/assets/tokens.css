@@ -138,11 +138,18 @@
   padding: 0;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-family-sans);
   background-color: var(--color-bg-canvas);
   color: var(--color-text-primary);
   line-height: 1.5;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -153,12 +160,27 @@ body {
   font-feature-settings: 'tnum';
 }
 
-/* Touch Target Minimums */
+/* Touch Target Minimums & Native Mobile Input Ergonomics */
 button,
 input,
 select,
+textarea,
 a {
   font-family: inherit;
+}
+
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 .touch-target-mobile {

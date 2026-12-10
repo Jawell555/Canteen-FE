@@ -179,6 +179,7 @@ function goHome() {
 <style scoped>
 .reset-page {
   min-height: calc(100vh - 140px);
+  min-height: calc(100dvh - 140px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -249,7 +250,7 @@ function goHome() {
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  font-size: var(--font-size-base, 15px);
+  font-size: 16px;
   font-family: inherit;
   color: var(--color-text-primary);
   background-color: var(--color-bg-subtle);

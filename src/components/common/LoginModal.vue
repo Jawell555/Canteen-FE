@@ -330,7 +330,9 @@ async function handleLogin() {
   padding: var(--space-8);
   box-shadow: var(--shadow-elevated);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-close-btn {
@@ -355,9 +357,11 @@ async function handleLogin() {
   justify-content: center;
 }
 
-.modal-close-btn:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .modal-close-btn:hover {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 .login-header {
@@ -402,10 +406,12 @@ async function handleLogin() {
 }
 
 .form-input {
+  width: 100%;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 15px;
+  font-size: 16px;
   background-color: var(--color-bg-subtle);
   outline: none;
   transition: border-color 0.15s ease;
@@ -438,19 +444,24 @@ async function handleLogin() {
 }
 
 .switch-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   background: none;
   border: none;
   color: var(--color-primary-base);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0 6px;
   text-decoration: underline;
   transition: color 0.15s ease;
 }
 
-.switch-btn:hover {
-  color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .switch-btn:hover {
+    color: var(--color-primary-hover);
+  }
 }
 
 .forgot-link-row {
@@ -467,6 +478,9 @@ async function handleLogin() {
 }
 
 .text-action-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   background: transparent;
   border: none;
   padding: 6px 4px;
@@ -476,9 +490,11 @@ async function handleLogin() {
   cursor: pointer;
 }
 
-.text-action-btn:hover:not(:disabled) {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .text-action-btn:hover:not(:disabled) {
+    color: var(--color-primary-hover);
+    text-decoration: underline;
+  }
 }
 
 .text-action-btn:disabled {

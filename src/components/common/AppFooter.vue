@@ -97,6 +97,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   background-color: color-mix(in srgb, var(--color-primary-active) 62%, #1c1917);
   color: var(--color-text-inverse);
   border-top: 3px solid var(--color-primary-base);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 :global(:root[data-theme='dark']) .app-footer {
@@ -112,7 +113,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1.25fr;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
   gap: var(--space-8);
   align-items: start;
 }
@@ -196,21 +197,25 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 }
 
 .footer-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   font-size: 14px;
   font-weight: 500;
   color: rgba(253, 251, 247, 0.88);
   text-decoration: none;
-  padding: 2px 0;
+  padding: 6px 0;
   transition:
     color 0.15s ease,
     transform 0.15s ease;
 }
 
-.footer-link:hover {
-  color: var(--color-text-inverse);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .footer-link:hover {
+    color: var(--color-text-inverse);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .footer-link-btn {
@@ -267,7 +272,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 
 @media (max-width: 900px) {
   .footer-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-6);
   }
 }
@@ -278,7 +283,7 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
   }
 
   .footer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }
 }

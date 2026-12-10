@@ -358,8 +358,10 @@ onUnmounted(() => {
 
 .cart-hold-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   padding: 8px var(--space-5);
   background-color: var(--status-pending-bg);
   border-bottom: 1px solid rgba(217, 119, 6, 0.25);
@@ -522,6 +524,7 @@ onUnmounted(() => {
 
 .cart-item-bottom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);

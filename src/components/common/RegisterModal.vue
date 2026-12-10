@@ -556,7 +556,9 @@ async function handleVerifyAndRegister() {
   padding: var(--space-8);
   box-shadow: var(--shadow-elevated);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-close-btn {
@@ -627,6 +629,7 @@ async function handleVerifyAndRegister() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .form-label {
@@ -687,6 +690,7 @@ async function handleVerifyAndRegister() {
 
 .otp-actions-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);

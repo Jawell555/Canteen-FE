@@ -1405,6 +1405,8 @@ async function handleConfirmModalAction() {
 
 .scope-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
   background-color: var(--color-bg-subtle);
@@ -1417,6 +1419,7 @@ async function handleConfirmModalAction() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 40px;
   padding: 7px 14px;
   border-radius: 7px;
   border: none;
@@ -1476,8 +1479,9 @@ async function handleConfirmModalAction() {
   font-weight: 700;
   box-shadow: var(--shadow-card);
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: 16px;
+  max-width: calc(100vw - 32px);
   z-index: 80;
 }
 
@@ -1677,9 +1681,11 @@ async function handleConfirmModalAction() {
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cat-tab:hover:not(.active) {
-  color: var(--color-text-primary);
-  background-color: var(--color-bg-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .cat-tab:hover:not(.active) {
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-subtle);
+  }
 }
 
 .cat-tab.active {
@@ -2096,7 +2102,7 @@ async function handleConfirmModalAction() {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  min-height: 38px;
+  min-height: 44px;
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -2111,27 +2117,10 @@ async function handleConfirmModalAction() {
   transform: scale(0.96);
 }
 
-.soldout-toggle:hover {
-  border-color: var(--status-danger-accent);
-  color: var(--status-danger-text);
-  background-color: var(--status-danger-bg);
-}
-
 .soldout-toggle.active {
   background-color: var(--status-danger-bg);
   border-color: rgba(220, 38, 38, 0.35);
   color: var(--status-danger-text);
-}
-
-.soldout-toggle.active:hover {
-  background-color: var(--status-ready-bg);
-  border-color: rgba(21, 128, 61, 0.35);
-  color: var(--status-ready-text);
-}
-
-.day-toggle.deactivate:hover {
-  background-color: var(--color-bg-subtle);
-  border-color: var(--color-border-strong);
 }
 
 .day-toggle.activate {
@@ -2140,8 +2129,27 @@ async function handleConfirmModalAction() {
   color: var(--color-text-inverse);
 }
 
-.day-toggle.activate:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .soldout-toggle:hover {
+    border-color: var(--status-danger-accent);
+    color: var(--status-danger-text);
+    background-color: var(--status-danger-bg);
+  }
+
+  .soldout-toggle.active:hover {
+    background-color: var(--status-ready-bg);
+    border-color: rgba(21, 128, 61, 0.35);
+    color: var(--status-ready-text);
+  }
+
+  .day-toggle.deactivate:hover {
+    background-color: var(--color-bg-subtle);
+    border-color: var(--color-border-strong);
+  }
+
+  .day-toggle.activate:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 /* Empty & Skeleton States */
@@ -2381,6 +2389,7 @@ async function handleConfirmModalAction() {
 .modal-footer-split {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
@@ -2388,6 +2397,7 @@ async function handleConfirmModalAction() {
 
 .modal-footer-right {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -2413,13 +2423,22 @@ async function handleConfirmModalAction() {
 
 @media (max-width: 640px) {
   .cards-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .scope-controls,
   .search-box,
   .select-wrap {
     width: 100%;
+  }
+
+  .scope-tabs {
+    width: 100%;
+  }
+
+  .scope-tab {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 
   .form-row {

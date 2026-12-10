@@ -221,12 +221,13 @@ async function handleSubmit() {
 }
 
 .form-textarea {
+  width: 100%;
   padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   resize: vertical;
 }
