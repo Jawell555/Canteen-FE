@@ -1,5 +1,6 @@
 <script setup>
 import { usePreferences } from '../../composables/usePreferences'
+import canteenaLogo from '../../assets/canteena-logo.svg'
 
 const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 </script>
@@ -11,7 +12,13 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
         <!-- A. Branding -->
         <div class="footer-brand-col">
           <router-link to="/" class="footer-brand-link">
-            <span class="footer-brand-logo" aria-hidden="true">🍳</span>
+            <img
+              :src="canteenaLogo"
+              alt=""
+              width="34"
+              height="34"
+              class="footer-brand-logo"
+            />
             <div class="footer-brand-text">
               <span class="footer-brand-name">Canteena</span>
               <span class="footer-brand-sub">Campus Bites</span>
@@ -126,10 +133,13 @@ const { openAboutModal, openHelpModal, openFaqModal } = usePreferences()
 }
 
 .footer-brand-logo {
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 34px;
+  height: 34px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .footer-brand-text {
