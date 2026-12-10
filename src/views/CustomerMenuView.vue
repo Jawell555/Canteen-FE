@@ -421,7 +421,8 @@ function goToCheckout() {
 <style scoped>
 .menu-view {
   min-height: calc(100vh - 120px);
-  padding-bottom: 140px; /* Generous bottom padding so floating cart bar NEVER overlaps cards */
+  min-height: calc(100dvh - 120px);
+  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
 }
 
 .menu-container {
@@ -456,7 +457,7 @@ function goToCheckout() {
   background-color: var(--color-bg-surface);
   border-top: 1px solid var(--color-border-subtle);
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.1);
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   z-index: 50;
   backdrop-filter: blur(8px);
 }
@@ -567,11 +568,12 @@ function goToCheckout() {
 
 .reviews-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: var(--space-4);
 }
 
 .public-review-card {
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
@@ -583,6 +585,7 @@ function goToCheckout() {
 
 .review-card-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
@@ -592,6 +595,8 @@ function goToCheckout() {
   font-size: 13px;
   font-weight: 700;
   color: var(--color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .review-stars {
@@ -605,6 +610,7 @@ function goToCheckout() {
   color: var(--color-text-secondary);
   margin: 0;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .review-date {
@@ -624,6 +630,7 @@ function goToCheckout() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border-default);
@@ -634,8 +641,10 @@ function goToCheckout() {
   cursor: pointer;
 }
 
-.rating-pill:hover {
-  border-color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .rating-pill:hover {
+    border-color: var(--color-primary-base);
+  }
 }
 
 .rating-pill.active {
@@ -671,7 +680,7 @@ function goToCheckout() {
 /* Cart Error Toast */
 .cart-error-toast {
   position: fixed;
-  bottom: 84px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
@@ -687,7 +696,7 @@ function goToCheckout() {
   font-weight: 700;
   box-shadow: var(--shadow-elevated);
   cursor: pointer;
-  max-width: 90vw;
+  max-width: calc(100vw - 24px);
 }
 
 .toast-dismiss {
@@ -697,6 +706,11 @@ function goToCheckout() {
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 2px;
 }
 

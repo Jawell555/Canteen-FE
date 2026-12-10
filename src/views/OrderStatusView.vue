@@ -476,6 +476,7 @@ onUnmounted(() => {
 .status-timeline {
   display: flex;
   justify-content: space-between;
+  gap: var(--space-2);
   margin: var(--space-6) 0;
   position: relative;
 }
@@ -556,6 +557,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  flex: 1;
   font-size: 13px;
   color: var(--color-text-secondary);
 }
@@ -620,17 +623,36 @@ onUnmounted(() => {
 
 .lookup-input {
   width: 100%;
+  min-height: 44px;
   padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease,
     background-color 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .status-view {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .status-card {
+    padding: var(--space-4);
+  }
+
+  .lookup-card {
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .queue-number {
+    font-size: 42px;
+  }
 }
 
 .lookup-input:focus {

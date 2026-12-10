@@ -161,6 +161,7 @@ async function handleLogin() {
 <style scoped>
 .login-view {
   min-height: calc(100vh - 120px);
+  min-height: calc(100dvh - 120px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -219,10 +220,12 @@ async function handleLogin() {
 }
 
 .form-input {
+  width: 100%;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 15px;
+  font-size: 16px;
   background-color: var(--color-bg-subtle);
   outline: none;
   transition: border-color 0.15s ease;
@@ -239,5 +242,11 @@ async function handleLogin() {
 
 .mt-4 {
   margin-top: var(--space-4);
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: var(--space-6) var(--space-4);
+  }
 }
 </style>

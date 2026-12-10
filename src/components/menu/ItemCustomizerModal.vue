@@ -210,6 +210,7 @@ function handleSubmit() {
 
 .item-summary-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -240,12 +241,14 @@ function handleSubmit() {
 
 .item-info {
   flex: 1;
+  min-width: 0;
 }
 
 .item-name {
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .item-base-price {
@@ -338,7 +341,8 @@ function handleSubmit() {
 }
 
 .quick-chip {
-  padding: 4px 10px;
+  padding: 8px 12px;
+  min-height: 36px;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
@@ -349,10 +353,12 @@ function handleSubmit() {
   transition: all 0.15s ease;
 }
 
-.quick-chip:hover {
-  background-color: var(--color-primary-subtle);
-  border-color: var(--color-primary-base);
-  color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .quick-chip:hover {
+    background-color: var(--color-primary-subtle);
+    border-color: var(--color-primary-base);
+    color: var(--color-primary-base);
+  }
 }
 
 .notes-textarea {
@@ -362,7 +368,7 @@ function handleSubmit() {
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-text-primary);
   resize: vertical;
   outline: none;

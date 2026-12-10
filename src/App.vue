@@ -66,16 +66,18 @@ onMounted(async () => {
 <style scoped>
 .app-layout {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background-color: var(--color-bg-canvas);
 }
 
 .app-layout.has-floating-cart-bar {
-  padding-bottom: 76px;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 
 .main-content {
   flex: 1;
+  min-width: 0;
 }
 </style>

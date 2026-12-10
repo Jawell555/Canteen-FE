@@ -482,6 +482,7 @@ function handleSave() {
   font-size: 14px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .line-unit-price {
@@ -491,6 +492,7 @@ function handleSave() {
 
 .line-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -606,8 +608,9 @@ function handleSave() {
 }
 
 .add-select {
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 48px;
   font-size: 14px;
 }
@@ -626,6 +629,7 @@ function handleSave() {
 
 .new-total-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);

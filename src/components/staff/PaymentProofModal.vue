@@ -146,8 +146,10 @@ function handleConfirmReject() {
 
 .summary-strip {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   background-color: var(--color-bg-subtle);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
@@ -167,6 +169,7 @@ function handleConfirmReject() {
   font-size: 15px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .amount-val {
@@ -199,6 +202,7 @@ function handleConfirmReject() {
   font-weight: 900;
   color: #78350f;
   letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
 }
 
 .screenshot-container {
@@ -245,18 +249,27 @@ function handleConfirmReject() {
 }
 
 .reject-input {
+  width: 100%;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 
 .action-footer-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
   justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+  .action-footer-group > * {
+    flex: 1 1 auto;
+  }
 }
 </style>

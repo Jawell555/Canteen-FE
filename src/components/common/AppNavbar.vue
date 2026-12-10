@@ -163,7 +163,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
 </script>
 
 <template>
-  <header class="app-navbar">
+  <header class="app-navbar" :class="{ 'is-admin-nav': isAdmin }">
     <div class="navbar-container">
       <div class="navbar-left">
         <!-- Mobile Hamburger Button (Touch target >= 44px) -->
@@ -721,7 +721,7 @@ watch(isMobileDrawerOpen, (isOpen) => {
 .account-trigger {
   cursor: pointer;
   font-family: inherit;
-  min-height: 38px;
+  min-height: 44px;
 }
 
 .dropdown-arrow {
@@ -789,18 +789,20 @@ watch(isMobileDrawerOpen, (isOpen) => {
   text-align: left;
 }
 
-.account-menu-item:hover {
-  background: var(--color-bg-subtle);
-  color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .account-menu-item:hover {
+    background: var(--color-bg-subtle);
+    color: var(--color-primary-base);
+  }
+
+  .logout-menu-item:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
 }
 
 .logout-menu-item {
   color: #dc2626;
-}
-
-.logout-menu-item:hover {
-  background: #fee2e2;
-  color: #b91c1c;
 }
 
 /* DROPDOWN ANIMATION */
@@ -824,23 +826,26 @@ watch(isMobileDrawerOpen, (isOpen) => {
   background-color: var(--color-bg-elevated);
   border-bottom: 1px solid var(--color-border-subtle);
   box-shadow: var(--shadow-subtle);
-  height: 64px;
+  min-height: 64px;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .navbar-container {
   max-width: 1200px;
-  height: 100%;
+  min-height: 64px;
   margin: 0 auto;
   padding: 0 var(--space-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .navbar-left {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 /* Mobile Hamburger Button */
@@ -968,11 +973,13 @@ watch(isMobileDrawerOpen, (isOpen) => {
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
   transition: background-color 0.15s ease;
-  min-height: 40px;
+  min-height: 44px;
 }
 
-.cart-btn:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .cart-btn:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .cart-icon {
@@ -1003,6 +1010,9 @@ watch(isMobileDrawerOpen, (isOpen) => {
   width: 300px;
   max-width: 85vw;
   height: 100%;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background-color: var(--color-bg-canvas);
   border-right: 1px solid var(--color-border-strong);
   box-shadow: var(--shadow-elevated);
@@ -1034,16 +1044,18 @@ watch(isMobileDrawerOpen, (isOpen) => {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.drawer-close-btn:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .drawer-close-btn:hover {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 .drawer-content {
@@ -1324,6 +1336,15 @@ watch(isMobileDrawerOpen, (isOpen) => {
 }
 
 /* Responsive Media Queries */
+@media (max-width: 1024px) {
+  .is-admin-nav .hamburger-btn {
+    display: flex;
+  }
+  .is-admin-nav .desktop-nav {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .account-dropdown {
     display: none;
@@ -1357,8 +1378,8 @@ watch(isMobileDrawerOpen, (isOpen) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
@@ -1366,9 +1387,11 @@ watch(isMobileDrawerOpen, (isOpen) => {
   cursor: pointer;
 }
 
-.notif-trigger-btn:hover {
-  border-color: var(--color-primary-base);
-  color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .notif-trigger-btn:hover {
+    border-color: var(--color-primary-base);
+    color: var(--color-primary-base);
+  }
 }
 
 .notif-bell-svg {
@@ -1406,6 +1429,17 @@ watch(isMobileDrawerOpen, (isOpen) => {
   box-shadow: var(--shadow-elevated);
   z-index: 220;
   overflow: hidden;
+}
+
+@media (max-width: 480px) {
+  .notif-panel {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top, 0px) + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
 }
 
 .notif-panel-header {
