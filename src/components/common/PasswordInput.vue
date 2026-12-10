@@ -86,10 +86,11 @@ function handleInput(event) {
 
 .password-input {
   width: 100%;
-  padding: 10px 44px 10px 14px;
+  min-height: 44px;
+  padding: 10px 48px 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
-  font-size: 15px;
+  font-size: 16px;
   color: var(--color-text-primary);
   background-color: var(--color-bg-subtle);
   outline: none;
@@ -110,11 +111,11 @@ function handleInput(event) {
 
 .password-toggle-btn {
   position: absolute;
-  right: 6px;
+  right: 2px;
   top: 50%;
   transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -129,9 +130,11 @@ function handleInput(event) {
     background-color 0.15s ease;
 }
 
-.password-toggle-btn:hover {
-  color: var(--color-primary-base);
-  background-color: var(--color-primary-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .password-toggle-btn:hover {
+    color: var(--color-primary-base);
+    background-color: var(--color-primary-subtle);
+  }
 }
 
 .password-toggle-btn:focus-visible {

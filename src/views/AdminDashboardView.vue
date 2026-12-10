@@ -2201,8 +2201,10 @@ async function toggleStaffStatus(staff) {
   color: var(--color-text-primary);
 }
 
-.admin-table tr:hover td {
-  background-color: var(--color-bg-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .admin-table tr:hover td {
+    background-color: var(--color-bg-subtle);
+  }
 }
 
 .font-bold {
@@ -2225,7 +2227,8 @@ async function toggleStaffStatus(staff) {
 .toggle-status-btn {
   background: transparent;
   border: 1px solid var(--color-border-default);
-  padding: 4px 10px;
+  padding: 6px 12px;
+  min-height: 36px;
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
@@ -2285,11 +2288,15 @@ async function toggleStaffStatus(staff) {
 }
 
 .form-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
-  font-size: 14px;
+  font-size: 15px;
   outline: none;
 }
 
@@ -2413,6 +2420,8 @@ async function toggleStaffStatus(staff) {
 
 .subtab-bar {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
   background-color: var(--color-bg-subtle);
@@ -2424,6 +2433,7 @@ async function toggleStaffStatus(staff) {
 .subtab-btn {
   border: none;
   background: transparent;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
@@ -2440,6 +2450,7 @@ async function toggleStaffStatus(staff) {
 
 .row-actions-inline {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -2447,7 +2458,8 @@ async function toggleStaffStatus(staff) {
 .action-link-btn {
   background: transparent;
   border: 1px solid var(--color-border-default);
-  padding: 4px 10px;
+  padding: 6px 12px;
+  min-height: 36px;
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
@@ -2464,13 +2476,41 @@ async function toggleStaffStatus(staff) {
 }
 
 .filter-search {
-  flex: 1;
-  min-width: 220px;
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .filter-select,
 .filter-date {
+  width: auto;
+  flex: 0 1 auto;
   min-width: 140px;
+}
+
+@media (max-width: 640px) {
+  .admin-dashboard {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .admin-title {
+    font-size: 22px;
+  }
+
+  .subtab-bar {
+    display: flex;
+    width: 100%;
+  }
+
+  .subtab-btn {
+    flex: 1 1 auto;
+  }
+
+  .filter-search,
+  .filter-select,
+  .filter-date {
+    width: 100%;
+    flex: 1 1 100%;
+  }
 }
 
 .pay-chip {
@@ -2489,6 +2529,7 @@ async function toggleStaffStatus(staff) {
 
 .admin-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
@@ -2898,6 +2939,8 @@ async function toggleStaffStatus(staff) {
   .audit-table tbody td > * {
     grid-column: 2;
     justify-self: start;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .audit-table tbody td.table-empty-cell {

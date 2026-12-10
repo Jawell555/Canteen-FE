@@ -374,16 +374,18 @@ onUnmounted(() => {
 
 .reviews-filter-input,
 .reviews-filter-select {
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .reviews-filter-input {
-  min-width: 220px;
+  min-width: 0;
+  flex: 1 1 200px;
 }
 
 .rating-filter-pills {
@@ -396,6 +398,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border-default);
@@ -406,8 +409,10 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.rating-pill:hover {
-  border-color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .rating-pill:hover {
+    border-color: var(--color-primary-base);
+  }
 }
 
 .rating-pill.active {
@@ -448,11 +453,12 @@ onUnmounted(() => {
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-6);
 }
 
 .metric-card {
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-subtle);
@@ -622,9 +628,23 @@ onUnmounted(() => {
 
 .pagination-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .reviews-filters,
+  .reviews-filter-input,
+  .reviews-filter-select {
+    width: 100%;
+  }
+
+  .metric-card,
+  .review-card {
+    padding: var(--space-4);
+  }
 }
 
 .pagination-info {

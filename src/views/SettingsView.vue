@@ -753,7 +753,7 @@ async function changePassword() {
   border-top: 1px solid var(--color-border-subtle);
   padding-top: var(--space-5);
   display: grid;
-  grid-template-columns: 180px 1fr;
+  grid-template-columns: 180px minmax(0, 1fr);
   gap: var(--space-6);
   align-items: center;
 }
@@ -799,7 +799,7 @@ async function changePassword() {
 .photo-upload-btn {
   padding: 8px 14px;
   font-size: 13px;
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .photo-upload-btn:disabled,
@@ -811,7 +811,8 @@ async function changePassword() {
 .photo-remove-btn {
   background: transparent;
   border: none;
-  padding: 2px 6px;
+  padding: 8px 10px;
+  min-height: 36px;
   font-size: 12px;
   font-weight: 600;
   color: var(--status-danger-text);
@@ -819,8 +820,10 @@ async function changePassword() {
   border-radius: var(--radius-sm);
 }
 
-.photo-remove-btn:hover:not(:disabled) {
-  background-color: var(--status-danger-bg);
+@media (hover: hover) and (pointer: fine) {
+  .photo-remove-btn:hover:not(:disabled) {
+    background-color: var(--status-danger-bg);
+  }
 }
 
 .photo-hint {
@@ -925,8 +928,8 @@ async function changePassword() {
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
   outline: none;
-  font-size: 14px;
-  min-height: 40px;
+  font-size: 15px;
+  min-height: 44px;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease,
@@ -959,7 +962,7 @@ async function changePassword() {
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
-  min-height: 40px;
+  min-height: 44px;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
@@ -972,8 +975,10 @@ async function changePassword() {
   box-shadow: var(--shadow-subtle);
 }
 
-.primary-button:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .primary-button:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .primary-button:active {
@@ -986,8 +991,10 @@ async function changePassword() {
   color: var(--color-text-primary);
 }
 
-.secondary-button:hover {
-  background-color: var(--color-border-default);
+@media (hover: hover) and (pointer: fine) {
+  .secondary-button:hover {
+    background-color: var(--color-border-default);
+  }
 }
 
 .profile-actions {
@@ -1039,9 +1046,11 @@ async function changePassword() {
   cursor: pointer;
 }
 
-.setting-row-btn:hover h3,
-.setting-row-btn:hover .setting-arrow {
-  color: var(--color-primary-base);
+@media (hover: hover) and (pointer: fine) {
+  .setting-row-btn:hover h3,
+  .setting-row-btn:hover .setting-arrow {
+    color: var(--color-primary-base);
+  }
 }
 
 .setting-row-text p {
@@ -1126,7 +1135,9 @@ async function changePassword() {
   width: 100%;
   max-width: 440px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-xl);
@@ -1136,24 +1147,26 @@ async function changePassword() {
 
 .close-button {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 10px;
+  right: 12px;
   border: none;
   background: transparent;
   font-size: 28px;
   line-height: 1;
   color: var(--color-text-muted);
   cursor: pointer;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
 }
 
-.close-button:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .close-button:hover {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 .modal-heading {
@@ -1234,12 +1247,14 @@ async function changePassword() {
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 600;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
 }
 
-.cancel-button:hover {
-  background-color: var(--color-bg-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .cancel-button:hover {
+    background-color: var(--color-bg-subtle);
+  }
 }
 
 .error-message,
@@ -1267,7 +1282,7 @@ async function changePassword() {
   }
 
   .profile-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }
 

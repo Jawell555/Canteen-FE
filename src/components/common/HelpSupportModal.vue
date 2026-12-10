@@ -239,9 +239,10 @@ function handleSignInToSupport() {
 }
 
 .help-tab {
+  min-height: 44px;
   border: none;
   background: transparent;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 700;
@@ -288,12 +289,13 @@ function handleSignInToSupport() {
 
 .help-input {
   width: 100%;
+  min-height: 44px;
   padding: 9px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
   color: var(--color-text-primary);
-  font-size: 13.5px;
+  font-size: 16px;
   font-family: inherit;
 }
 
@@ -338,12 +340,16 @@ function handleSignInToSupport() {
 
 .ticket-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
 }
 
 .ticket-top strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 14px;
   color: var(--color-text-primary);
@@ -361,6 +367,7 @@ function handleSignInToSupport() {
   font-size: 13px;
   color: var(--color-text-secondary);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .admin-reply-box {
@@ -375,6 +382,7 @@ function handleSignInToSupport() {
 
 .admin-reply-box p {
   margin: 2px 0 0 0;
+  overflow-wrap: anywhere;
 }
 
 .empty-note {

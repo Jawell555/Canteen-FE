@@ -663,9 +663,10 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 .toggle-polling-btn {
   background: transparent;
   border: 1px solid var(--color-border-default);
-  padding: 2px 8px;
+  padding: 6px 12px;
+  min-height: 36px;
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -774,7 +775,8 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
@@ -797,23 +799,26 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 
 .queue-search-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  flex: 1;
-  min-width: 240px;
+  flex: 1 1 220px;
+  min-width: 0;
   max-width: 420px;
 }
 
 .queue-search-input {
+  flex: 1 1 160px;
+  min-width: 0;
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: 14px;
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
   outline: none;
-  min-height: 40px;
+  min-height: 44px;
   -webkit-appearance: none;
   appearance: none;
   transition:
@@ -836,7 +841,8 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 }
 
 .clear-search-btn {
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-subtle);
@@ -855,14 +861,14 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 
 .kanban-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-6);
 }
 
 .kanban-grid[data-status-filter='pending'],
 .kanban-grid[data-status-filter='preparing'],
 .kanban-grid[data-status-filter='ready'] {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .kanban-grid[data-status-filter='pending'] > .kanban-col:not(:nth-child(1)),
@@ -1078,7 +1084,30 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
 
 @media (max-width: 1024px) {
   .kanban-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kanban-col {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 640px) {
+  .staff-dashboard {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .staff-title {
+    font-size: 22px;
+  }
+
+  .queue-search-wrap {
+    max-width: none;
+    width: 100%;
+  }
+
+  .cards-list {
+    padding: var(--space-3);
   }
 }
 </style>

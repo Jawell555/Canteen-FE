@@ -344,12 +344,15 @@ function printReceiptPdf() {
 .item-title-block {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .item-qty-name {
   font-size: 14px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .item-note-text {
@@ -357,6 +360,7 @@ function printReceiptPdf() {
   color: var(--color-text-secondary);
   font-style: italic;
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .item-price-text {
@@ -374,8 +378,10 @@ function printReceiptPdf() {
 
 .total-line {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   font-weight: 800;
   font-size: 15px;
   color: var(--color-text-primary);
@@ -436,6 +442,12 @@ function printReceiptPdf() {
 
   .download-bar {
     display: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .thermal-receipt {
+    padding: var(--space-4);
   }
 }
 </style>

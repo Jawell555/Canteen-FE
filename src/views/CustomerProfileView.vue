@@ -920,6 +920,8 @@ function handleFeedbackSubmitted({ orderUuid }) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1077,6 +1079,7 @@ function handleFeedbackSubmitted({ orderUuid }) {
   font-size: 22px;
   font-weight: 800;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .profile-sub {
@@ -1127,10 +1130,11 @@ function handleFeedbackSubmitted({ orderUuid }) {
 .profile-tabs {
   display: inline-flex;
   flex-wrap: wrap;
+  max-width: 100%;
   gap: 4px;
   background-color: var(--color-bg-subtle);
   padding: 4px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-default);
   margin-bottom: var(--space-6);
 }
@@ -1182,8 +1186,10 @@ function handleFeedbackSubmitted({ orderUuid }) {
 
 .order-card-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   border-bottom: 1px solid var(--color-border-subtle);
   padding-bottom: var(--space-2);
 }
@@ -1252,6 +1258,7 @@ function handleFeedbackSubmitted({ orderUuid }) {
 
 .order-cost-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
 }
@@ -1281,11 +1288,12 @@ function handleFeedbackSubmitted({ orderUuid }) {
 
 .favorites-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: var(--space-4);
 }
 
 .favorite-card {
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-subtle);
@@ -1398,12 +1406,14 @@ function handleFeedbackSubmitted({ orderUuid }) {
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .fav-desc {
   font-size: 12px;
   color: var(--color-text-secondary);
   margin-bottom: 4px;
+  overflow-wrap: anywhere;
 }
 
 .fav-price {
@@ -1537,17 +1547,52 @@ function handleFeedbackSubmitted({ orderUuid }) {
 
 .history-filter-input,
 .history-filter-select {
+  min-height: 44px;
   padding: 8px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .history-filter-input {
-  flex: 1;
-  min-width: 210px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .profile-view {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .profile-header-card {
+    padding: var(--space-4);
+  }
+
+  .general-info-card {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .profile-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .profile-tabs .tab-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .order-history-card {
+    padding: var(--space-4);
+  }
+
+  .history-filter-input,
+  .history-filter-select {
+    width: 100%;
+    flex: 1 1 100%;
+  }
 }
 
 .is-refreshing {

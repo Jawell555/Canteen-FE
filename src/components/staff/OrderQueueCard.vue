@@ -252,8 +252,10 @@ function handleVoidExpired() {
 
 .queue-card-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
+  gap: var(--space-2);
 }
 
 .queue-no-group {
@@ -276,8 +278,10 @@ function handleVoidExpired() {
 
 .customer-info-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--color-border-subtle);
 }
@@ -286,6 +290,8 @@ function handleVoidExpired() {
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .order-total {
@@ -322,6 +328,8 @@ function handleVoidExpired() {
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .order-note-alert {
@@ -332,10 +340,12 @@ function handleVoidExpired() {
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .payment-meta-tag {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   font-size: 12px;
 }
@@ -344,6 +354,8 @@ function handleVoidExpired() {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .payment-method-chip.gcash {
@@ -370,12 +382,14 @@ function handleVoidExpired() {
 
 .primary-actions-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
 }
 
 .secondary-actions-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
 }
@@ -398,14 +412,18 @@ function handleVoidExpired() {
 .ready-action-btn {
   background-color: var(--status-preparing-accent);
 }
-.ready-action-btn:hover {
-  background-color: #c2410c;
+@media (hover: hover) and (pointer: fine) {
+  .ready-action-btn:hover {
+    background-color: #c2410c;
+  }
 }
 
 .handover-action-btn {
   background-color: var(--status-ready-accent);
 }
-.handover-action-btn:hover {
-  background-color: #166534;
+@media (hover: hover) and (pointer: fine) {
+  .handover-action-btn:hover {
+    background-color: #166534;
+  }
 }
 </style>

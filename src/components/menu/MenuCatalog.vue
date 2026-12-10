@@ -320,6 +320,8 @@ const displaySections = computed(() => {
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
   padding-bottom: 2px;
 }
 
@@ -486,9 +488,14 @@ const displaySections = computed(() => {
   }
 
   .search-box {
-    flex: 1;
-    min-width: 180px;
-    width: auto;
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .select-wrap,
+  .filter-select {
+    width: 100%;
   }
 }
 
@@ -503,7 +510,7 @@ const displaySections = computed(() => {
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s ease;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .tab-pill.active {
@@ -553,11 +560,12 @@ const displaySections = computed(() => {
 
 .items-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: var(--space-6);
 }
 
 .item-card {
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-subtle);
@@ -571,9 +579,11 @@ const displaySections = computed(() => {
     box-shadow 0.15s ease;
 }
 
-.item-card:hover:not(.sold-out):not(.skeleton-card) {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .item-card:hover:not(.sold-out):not(.skeleton-card) {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .item-card.sold-out {
@@ -656,6 +666,7 @@ const displaySections = computed(() => {
   font-weight: 700;
   color: var(--color-text-primary);
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
 }
 
 .item-desc {
@@ -664,12 +675,15 @@ const displaySections = computed(() => {
   line-height: 1.4;
   margin-bottom: var(--space-4);
   flex: 1;
+  overflow-wrap: anywhere;
 }
 
 .item-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   margin-top: auto;
 }
 

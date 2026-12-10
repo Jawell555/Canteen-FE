@@ -53,6 +53,8 @@ defineEmits(['dismiss'])
 
 .alert-content {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .alert-title {
@@ -68,7 +70,13 @@ defineEmits(['dismiss'])
   cursor: pointer;
   color: inherit;
   opacity: 0.65;
-  padding: 0 4px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -12px -10px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .alert-close:hover {

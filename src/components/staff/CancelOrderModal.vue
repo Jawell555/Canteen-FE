@@ -306,7 +306,7 @@ function handleConfirm() {
   border: 1.5px solid var(--color-border-strong);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: 16px;
   font-family: inherit;
   resize: vertical;
   outline: none;

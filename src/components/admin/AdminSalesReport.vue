@@ -400,7 +400,8 @@ function printReport() {
           {{ showAllItems ? 'Show Top 5' : `Show All (${reportData.all_selling_items.length})` }}
         </button>
       </div>
-      <table class="ranking-table">
+      <div class="ranking-table-scroll">
+        <table class="ranking-table">
         <thead>
           <tr>
             <th>Rank</th>
@@ -438,7 +439,8 @@ function printReport() {
             </td>
           </tr>
         </tbody>
-      </table>
+        </table>
+      </div>
     </section>
   </div>
 </template>
@@ -471,15 +473,18 @@ function printReport() {
 
 .period-toggle-group {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background-color: var(--color-bg-subtle);
   padding: 4px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-default);
 }
 
 .period-pill {
   border: none;
   background: transparent;
+  min-height: 36px;
   padding: 6px 14px;
   border-radius: var(--radius-full);
   font-size: 13px;
@@ -504,11 +509,12 @@ function printReport() {
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: var(--space-6);
 }
 
 .metric-card {
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-subtle);
@@ -585,8 +591,10 @@ function printReport() {
 
 .split-details-grid {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
 }
 
 .split-col {
@@ -634,6 +642,12 @@ function printReport() {
 .split-count {
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+
+.ranking-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ranking-table {
@@ -753,13 +767,15 @@ function printReport() {
 
 .export-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
 .export-btn,
 .toggle-items-btn,
 .apply-range-btn {
-  padding: 7px 14px;
+  min-height: 40px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
@@ -806,11 +822,12 @@ function printReport() {
 }
 
 .date-input {
+  min-height: 40px;
   padding: 6px 10px;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-sm);
-  font-size: 13px;
-  background-color: var(--color-bg-base);
+  font-size: 14px;
+  background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
 }
 
@@ -822,10 +839,19 @@ function printReport() {
 
 .ranking-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .metric-card,
+  .split-card,
+  .ranking-card {
+    padding: var(--space-4);
+  }
 }
 
 .ranking-header .card-subtitle {

@@ -81,9 +81,16 @@ const emit = defineEmits(['confirm', 'cancel'])
 
 .confirm-footer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
   width: 100%;
+}
+
+@media (max-width: 480px) {
+  .confirm-footer-actions > * {
+    flex: 1 1 auto;
+  }
 }
 </style>

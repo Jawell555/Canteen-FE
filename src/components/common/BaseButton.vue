@@ -57,6 +57,7 @@ defineEmits(['click'])
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   cursor: pointer;
+  max-width: 100%;
   transition:
     background-color 0.15s ease-out,
     border-color 0.15s ease-out,
@@ -64,6 +65,13 @@ defineEmits(['click'])
     transform 0.15s ease-out;
   text-decoration: none;
   white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .base-btn {
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .base-btn:focus-visible {
@@ -108,12 +116,15 @@ defineEmits(['click'])
   box-shadow: var(--shadow-subtle);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .btn-primary:active:not(:disabled) {
   background-color: var(--color-primary-active);
+  transform: scale(0.98);
 }
 
 .btn-secondary {
@@ -122,8 +133,10 @@ defineEmits(['click'])
   border-color: var(--color-border-subtle);
 }
 
-.btn-secondary:hover:not(:disabled) {
-  background-color: var(--color-border-default);
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-border-default);
+  }
 }
 
 .btn-outline {
@@ -132,8 +145,10 @@ defineEmits(['click'])
   border-color: var(--color-primary-base);
 }
 
-.btn-outline:hover:not(:disabled) {
-  background-color: var(--color-primary-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) {
+    background-color: var(--color-primary-subtle);
+  }
 }
 
 .btn-danger {
@@ -141,8 +156,10 @@ defineEmits(['click'])
   color: var(--color-text-inverse);
 }
 
-.btn-danger:hover:not(:disabled) {
-  background-color: #b91c1c;
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background-color: #b91c1c;
+  }
 }
 
 .btn-ghost {
@@ -150,9 +167,11 @@ defineEmits(['click'])
   color: var(--color-text-secondary);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
 }
 
 /* Spinner */

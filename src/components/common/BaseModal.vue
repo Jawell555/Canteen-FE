@@ -149,13 +149,17 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  padding: max(var(--space-4), env(safe-area-inset-top, 0px))
+    max(var(--space-4), env(safe-area-inset-right, 0px))
+    max(var(--space-4), env(safe-area-inset-bottom, 0px))
+    max(var(--space-4), env(safe-area-inset-left, 0px));
   background-color: rgba(28, 25, 23, 0.6);
   backdrop-filter: blur(4px);
 }
 
 .modal-dialog {
   width: 100%;
+  min-width: 0;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-elevated);
@@ -163,6 +167,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: hidden;
 }
 
@@ -170,11 +175,15 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .modal-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 18px;
   font-weight: 700;
   color: var(--color-text-primary);
@@ -188,6 +197,12 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
   cursor: pointer;
   padding: 4px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   transition:
     background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -209,18 +224,49 @@ onUnmounted(() => {
 .modal-body {
   padding: var(--space-6);
   overflow-y: auto;
+  overscroll-behavior: contain;
   font-size: 15px;
   color: var(--color-text-primary);
 }
 
 .modal-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--color-border-subtle);
   background-color: var(--color-bg-subtle);
+}
+
+@media (max-width: 480px) {
+  .modal-backdrop {
+    padding: max(var(--space-3), env(safe-area-inset-top, 0px))
+      max(var(--space-3), env(safe-area-inset-right, 0px))
+      max(var(--space-3), env(safe-area-inset-bottom, 0px))
+      max(var(--space-3), env(safe-area-inset-left, 0px));
+  }
+
+  .modal-header {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .modal-title {
+    font-size: 16px;
+  }
+
+  .modal-body {
+    padding: var(--space-4);
+  }
+
+  .modal-footer {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .modal-footer > * {
+    flex: 1 1 auto;
+  }
 }
 
 /* Transitions */
