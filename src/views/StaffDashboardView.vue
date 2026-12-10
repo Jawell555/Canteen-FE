@@ -810,8 +810,29 @@ function handleMenuSoldOutToggled({ id, is_sold_out }) {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
   font-size: 13px;
-  background-color: var(--color-bg-base);
+  background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
+  outline: none;
+  min-height: 40px;
+  -webkit-appearance: none;
+  appearance: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.queue-search-input::-webkit-search-decoration,
+.queue-search-input::-webkit-search-cancel-button,
+.queue-search-input::-webkit-search-results-button,
+.queue-search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.queue-search-input:focus {
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
 .clear-search-btn {
