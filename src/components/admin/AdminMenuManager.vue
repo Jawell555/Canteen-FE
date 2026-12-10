@@ -1525,7 +1525,7 @@ async function handleConfirmModalAction() {
 
 .search-input {
   width: 100%;
-  padding: 7px 28px 7px 32px;
+  padding: 7px 34px 7px 32px;
   border-radius: 8px;
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
@@ -1533,10 +1533,21 @@ async function handleConfirmModalAction() {
   color: var(--color-text-primary);
   outline: none;
   height: 40px;
+  -webkit-appearance: none;
+  appearance: none;
   box-shadow: var(--shadow-subtle);
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
+}
+
+.search-input::-webkit-search-decoration,
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-results-button,
+.search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 .search-input:focus {
@@ -1547,12 +1558,40 @@ async function handleConfirmModalAction() {
 .search-clear {
   position: absolute;
   right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
   background: transparent;
   border: none;
-  font-size: 17px;
+  font-size: 18px;
+  line-height: 1;
   color: var(--color-text-muted);
   cursor: pointer;
-  padding: 2px 5px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.1s ease;
+}
+
+@media (hover: hover) {
+  .search-clear:hover {
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-subtle);
+  }
+}
+
+.search-clear:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--color-primary-base);
+  outline-offset: 1px;
 }
 
 .select-wrap {
