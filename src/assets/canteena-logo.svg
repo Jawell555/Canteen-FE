@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 540" fill="none">
+  <defs>
+    <clipPath id="canteena-squircle">
+      <rect width="540" height="540" rx="112" />
+    </clipPath>
+    <linearGradient id="canteena-bg" x1="270" y1="0" x2="270" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d44912" />
+      <stop offset="0.12" stop-color="#c9400a" />
+      <stop offset="0.88" stop-color="#c23b08" />
+      <stop offset="1" stop-color="#a8300a" />
+    </linearGradient>
+    <path
+      id="canteena-fork"
+      d="M 88 86
+         A 13 13 0 0 1 114 86
+         V 204
+         A 9.5 9.5 0 0 0 133 204
+         V 86
+         A 13 13 0 0 1 159 86
+         V 204
+         A 10 10 0 0 0 179 204
+         V 86
+         A 13 13 0 0 1 205 86
+         V 204
+         A 9.5 9.5 0 0 0 224 204
+         V 86
+         A 13 13 0 0 1 250 86
+         V 205
+         C 250 256, 222 274, 196 288
+         C 190 292, 189 302, 190 318
+         L 206 546
+         H 132
+         L 148 318
+         C 149 302, 148 292, 142 288
+         C 116 274, 88 256, 88 205
+         Z"
+    />
+    <path
+      id="canteena-spoon"
+      d="M 372 79
+         C 424 79, 453 134, 453 188
+         C 453 236, 424 274, 400 288
+         C 394 292, 392 302, 393 318
+         L 409 546
+         H 336
+         L 351 318
+         C 352 302, 350 292, 344 288
+         C 320 274, 291 236, 291 188
+         C 291 134, 320 79, 372 79
+         Z"
+    />
+  </defs>
+
+  <g clip-path="url(#canteena-squircle)">
+    <rect width="540" height="540" fill="url(#canteena-bg)" />
+    <rect
+      x="3"
+      y="3"
+      width="534"
+      height="534"
+      rx="109"
+      stroke="#df612f"
+      stroke-opacity="0.45"
+      stroke-width="6"
+    />
+    <path d="M 0 518 H 540 V 540 H 0 Z" fill="#9c2c18" fill-opacity="0.55" />
+
+    <g transform="translate(12 10)" opacity="0.42">
+      <use href="#canteena-fork" fill="#6f1d0b" stroke="#6f1d0b" stroke-width="13" stroke-linejoin="round" />
+      <use href="#canteena-spoon" fill="#6f1d0b" stroke="#6f1d0b" stroke-width="13" stroke-linejoin="round" />
+    </g>
+
+    <use href="#canteena-fork" fill="#ffffff" />
+    <path d="M 160 304 C 165 296, 172 296, 177 304 L 193 542 H 150 Z" fill="#f5ebd0" />
+    <path
+      d="M 203 254 C 215 249, 224 240, 229 228"
+      stroke="#c6c8c7"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+    <use
+      href="#canteena-fork"
+      stroke="#1c1f30"
+      stroke-width="13"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <use href="#canteena-spoon" fill="#ffffff" />
+    <ellipse cx="372" cy="186" rx="54" ry="77" fill="#f6e9c7" />
+    <path d="M 366 304 C 371 296, 377 296, 382 304 L 396 542 H 352 Z" fill="#f5ebd0" />
+    <path
+      d="M 405 247 C 416 240, 424 229, 428 215"
+      stroke="#c6c8c7"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+    <use
+      href="#canteena-spoon"
+      stroke="#1c1f30"
+      stroke-width="13"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>
